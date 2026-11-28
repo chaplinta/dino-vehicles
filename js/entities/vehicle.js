@@ -180,10 +180,34 @@ const Vehicles = {
   spawnMissing() {
     for (const [kind, tx, f] of DEFAULT_VEHICLES) if (vehicleParked(kind) && !this.list.some(v => v.kind === kind && !v.npcOwned)) this.spawnAtGround(kind, tx, f || 1);
   },
-  serialize() { return this.list.filter(v => !v.def.noSave && !v.npcOwned).map(v => [v.kind, Math.round(v.body.x), Math.round(v.body.y), v.facing]); },
+  // The jet and the rocket always save parked at home (never mid-flight); everything else where it is.
+  homeSpot(kind) {
+    const tx = kind === 'jet' ? 86 : kind === 'rocket' ? ROCKET_X : null;
+    if (tx === null) return null;
+    return { x: tx * TS + TS / 2, y: World.groundBelow(tx, World.genSurf[tx] - 2) * TS - 0.01, f: kind === 'jet' ? -1 : 1 };
+  },
+  serialize() {
+    return this.list.filter(v => !v.def.noSave && !v.npcOwned).map(v => {
+      const home = this.homeSpot(v.kind);
+      return home ? [v.kind, Math.round(home.x), Math.round(home.y), home.f] : [v.kind, Math.round(v.body.x), Math.round(v.body.y), v.facing];
+    });
+  },
+  // Put a saved vehicle back: never up in the sky, never against the edge of the world, never left underwater.
+  place(kind, x, y, f) {
+    const home = this.homeSpot(kind);
+    if (home) return this.spawn(kind, home.x, home.y, home.f);
+    const def = VEHICLE_DEFS[kind], tx = clamp(Math.floor(x / TS), 8, WORLD_W - 9);
+    if (def.draft) return this.spawn(kind, tx * TS + TS / 2, y, f);   // boats float where they were
+    const gy = World.groundBelow(tx, clamp(Math.floor((y - 1) / TS), 0, WORLD_H - 3));
+    if (World.get(tx, gy - 1) === T.WATER) {   // would sit on the sea bed: back to its usual spot instead
+      const d = DEFAULT_VEHICLES.find(e => e[0] === kind);
+      if (d) return this.spawnAtGround(kind, d[1], d[2] || 1);
+    }
+    return this.spawn(kind, tx * TS + TS / 2, gy * TS - 0.01, f);
+  },
   load(arr) {
     this.list = [];
-    for (const [kind, x, y, f] of arr) if (VEHICLE_DEFS[kind]) this.spawn(kind, x, y, f);
+    for (const [kind, x, y, f] of arr) if (VEHICLE_DEFS[kind]) this.place(kind, x, y, f);
     for (const [kind, tx, f] of DEFAULT_VEHICLES) if (vehicleParked(kind) && !this.list.some(v => v.kind === kind)) this.spawnAtGround(kind, tx, f || 1);
   },
   nearest(x, y, r, filter) {

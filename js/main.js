@@ -314,7 +314,11 @@ const Game = {
     Render.clear();
     this.stars = s.stars || 0;
     const p = s.player || {};
-    Player.init(DINO_TYPES[p.type] ? p.type : 'rex', p.x || 12 * TS, p.y || SURF * TS);
+    // Never squashed against the edge, never left hanging in the sky: you start on the ground below where you were.
+    const px = clamp(p.x || 12 * TS, 8 * TS, (WORLD_W - 8) * TS), ptx = Math.floor(px / TS);
+    let ty = World.groundBelow(ptx, clamp(Math.floor(((p.y || SURF * TS) - 1) / TS), 0, WORLD_H - 3));
+    while (ty > 2 && (World.solid(ptx, ty - 1) || World.solid(ptx, ty - 2))) ty--;   // and never buried
+    Player.init(DINO_TYPES[p.type] ? p.type : 'rex', px, ty * TS - 0.01);
     if (s.vehicles) Vehicles.load(s.vehicles); else Vehicles.spawnDefaults();
     Fish.reset(); Fire.cells.clear(); Pickups.generate(World.seed);
     NPCs.spawnDefaults();

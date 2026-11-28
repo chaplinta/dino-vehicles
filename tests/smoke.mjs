@@ -1178,6 +1178,65 @@ async function stickDrag(page, dx, dy, ms) {
   await page.close();
 }
 
+// 33. A save never leaves the jet or rocket in the sky; animals never jitter on the spot; flamingos wade.
+{
+  const page = await open({ width: 960, height: 540 });
+  const setup = () => page.evaluate(() => {
+    Game.loop = () => {}; Sound.say = () => {}; Jobs.t = 1e9; Asteroid.left = 1e9;
+    window.run = n => { for (let i = 0; i < n; i++) { Game.update(1 / 60); Input.endFrame(); } };
+    window.jet = () => Vehicles.list.find(v => v.kind === 'jet');
+  });
+  await page.evaluate(() => { localStorage.clear(); Game.newWorld(); Game.startPlay('rex'); Game.stars = 200; Vehicles.spawnMissing(); });
+  await setup();
+  // Take off from home and save half way up the climb.
+  const up = await page.evaluate(() => {
+    const j = jet(); Player.body.x = j.body.x; Player.body.y = j.body.y - 10; Vehicles.enter(Player, j); run(2);
+    if (Game.overlay === JetPick) JetPick.pick('pilbara');
+    for (let i = 0; i < 60 * 14 && !(j.s.state === 'climb' && j.body.y < World.genSurf[86] * TS - 400); i++) run(1);
+    Save.write(); return j.s.state;
+  });
+  const parked = async () => page.evaluate(() => {
+    const j = Vehicles.list.find(v => v.kind === 'jet'), tx = Math.floor(j.body.x / TS), ground = World.groundBelow(tx, World.genSurf[tx] - 2) * TS;
+    const p = Player.body, ptx = Math.floor(Player.cx / TS), pground = World.groundBelow(ptx, World.genSurf[ptx] - 4) * TS;
+    return { px: Math.round(Player.cx / TS), py: Math.round(p.y), pg: pground, tx, idle: j.s.state === 'idle', onGround: Math.abs(j.body.y - ground) < 4, near: Math.abs(Player.cx - j.body.x) < 12 * TS, pOk: Math.abs(p.y - pground) < 3 * TS && ptx > 6 && ptx < WORLD_W - 6, ride: !!Player.vehicle };
+  });
+  await page.reload(); await page.waitForTimeout(300);
+  let r = await parked();
+  check(up === 'climb' && r.tx === 86 && r.idle && r.onGround && r.near && r.pOk && !r.ride, 'saved mid-climb: reloads with the jet parked at the airport and you on the ground beside it ' + JSON.stringify(r));
+  // A save already broken like the screenshot: jet at the far-left wall, high in the sky.
+  await page.evaluate(() => { Game.worldReady = false; const s = Save.read(); s.vehicles = s.vehicles.map(e => e[0] === 'jet' ? ['jet', 5 * TS, -700, -1] : e); s.player = { type: 'rex', x: 5 * TS, y: -700 }; localStorage.setItem(SAVE_KEY, JSON.stringify(s)); });
+  await page.reload(); await page.waitForTimeout(300);
+  r = await parked();
+  check(r.tx === 86 && r.idle && r.onGround && r.pOk, 'an old save with the jet in the sky by the wall loads it parked at the airport ' + JSON.stringify(r));
+  // The rocket half way to space.
+  await setup();
+  await page.evaluate(() => { Game.startPlay('rex'); const k = Vehicles.list.find(v => v.kind === 'rocket'); if (k) { k.s.state = 'launch'; k.body.y -= 3000; } Save.write(); });
+  await page.reload(); await page.waitForTimeout(300);
+  check(await page.evaluate(() => { const k = Vehicles.list.find(v => v.kind === 'rocket'); return !k || (Math.floor(k.body.x / TS) === ROCKET_X && k.s.state === 'idle' && k.body.y > (World.genSurf[ROCKET_X] - 3) * TS); }), 'a rocket saved mid-launch reloads on its pad');
+  // Animals: 40 s in each place, nobody flips back and forth, walkers get somewhere.
+  await setup();
+  await page.evaluate(() => { Game.startPlay('rex'); });
+  for (const place of ['africa', 'antarctica']) {
+    const res = await page.evaluate(place => {
+      const j = jet(); (place === 'africa' ? Africa : Antarctica).enter(j); if (Player.vehicle) Vehicles.exit(Player); Player.body.x = 20 * TS;
+      const st = Wildlife.list.map(a => ({ a, flips: 0, d: a.dir, lo: a.x, hi: a.x, sprayed: false }));
+      for (let i = 0; i < 60 * 40; i++) { Wildlife.update(1 / 60); for (const s of st) { if (s.a.dir !== s.d) { s.flips++; s.d = s.a.dir; } s.lo = Math.min(s.lo, s.a.x); s.hi = Math.max(s.hi, s.a.x); if (s.a.state === 'spray') s.sprayed = true; } }
+      const bad = st.filter(s => s.flips > 40).map(s => `${s.a.kind}:${s.flips}`);
+      const walkers = ['elephant', 'hippo', 'zebra', 'giraffe', 'rhino', 'mammoth'];
+      const still = st.filter(s => walkers.includes(s.a.kind) && Wildlife.list.includes(s.a) && s.hi - s.lo < TS).map(s => s.a.kind);
+      const mum = st.find(s => s.a.kind === 'elephant' && s.a.water !== undefined);
+      const fl = Wildlife.list.filter(a => a.kind === 'flamingo').map(a => { const tx = Math.floor(a.x / TS); return { bed: World.surfaceAt(tx) * TS, y: a.y, wet: World.get(tx, SURF) === T.WATER, body: a.y - 51 * a.scale }; });
+      const wade = fl.every(f => Math.abs(f.y - f.bed) < 2 && f.body < SURF * TS) && fl.some(f => f.wet);
+      tripHome(j);
+      return { bad, still, sprayed: mum ? mum.sprayed : true, wade, fl: fl.length };
+    }, place);
+    check(res.bad.length === 0 && res.still.length === 0, `${place}: no animal jitters back and forth, walkers get about ` + JSON.stringify(res));
+    if (place === 'africa') check(res.sprayed && res.wade && res.fl === 3, 'africa: the elephant reaches the waterhole; flamingos stand on the bottom with bodies above the water ' + JSON.stringify(res));
+  }
+  check(page.errors.length === 0, 'no page errors: ' + page.errors.join(' | '));
+  await page.close();
+}
+
 // 8. Offline: every file the page loads is in the service worker's cache list.
 {
   const fs = await import('node:fs');

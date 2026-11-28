@@ -114,7 +114,7 @@ On the Moon everyone wears a space suit and helmet. There's a flying saucer park
 
 ## The Pilbara
 
-Every place the jet flies to has a proper airport, well away from the edge of the world: a terminal building (a tin FIFO shed in the Pilbara, a glass terminal in Melbourne, a thatched lodge in Africa, a red hut on stilts in Antarctica), a control tower with a turning radar, and a runway. When the jet is parked, a stair truck stands at its door and you walk up the stairs to get on; it always takes off away from the wall.
+Every place the jet flies to has a proper airport, well away from the edge of the world: a terminal building (a tin FIFO shed in the Pilbara, a glass terminal in Melbourne, a thatched lodge in Africa, a red hut on stilts in Antarctica), a control tower with a turning radar, and a runway. When the jet is parked, a stair truck stands at its door and you walk up the stairs to get on; it always takes off away from the wall. The flight map to Antarctica looks down on the South Pole, so the continent has its real shape. If the game is closed mid-flight, the jet (or rocket) is back at its airport (or pad) next time, with you on the ground beside it.
 
 Hop aboard the big FIFO jet at the airport and pick ⛏️ MINE: the pilot flies you to an iron ore mine in the Pilbara, no driving needed. On site everyone wears hi-vis and a hard hat. Icons top left show the seven steps, and an arrow points to what's next:
 
@@ -144,7 +144,7 @@ Pick 🦁 AFRICA on the jet and it flies across the Indian Ocean to the savanna.
 
 - **Lions** lazing on Pride Rock. Roar at them and they roar back.
 - **Elephants**, a mum and her baby, walk to the waterhole and spray water with their trunks.
-- **Hippos** wallow in the waterhole and do giant yawns. **Flamingos** stand on one leg at the edge.
+- **Hippos** wallow in the waterhole and do giant yawns. **Flamingos** wade in the shallows at the edge, on thin backward-bending legs, usually one tucked up.
 - **Giraffes** nibble the tops of the acacia trees. A big baobab tree and tall termite mounds.
 - **Zebras**: a herd that gallops off if you rush at them. A **rhino**, two **warthogs** with their tails up, and **meerkats** that pop up out of their holes and duck down when you come close.
 

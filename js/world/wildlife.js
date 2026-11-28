@@ -9,7 +9,7 @@ const WILD_ANIMALS = {
   rhino: { word: 'RHINO', icon: '🦏', speed: 30, h: 80 },
   warthog: { word: 'WARTHOG', icon: '🐗', speed: 70, h: 45 },
   meerkat: { word: 'MEERKAT', icon: '🐿️', speed: 0, h: 80 },
-  flamingo: { word: 'FLAMINGO', icon: '🦩', speed: 12, h: 100 },
+  flamingo: { word: 'FLAMINGO', icon: '🦩', speed: 12, h: 100, wade: true },
   penguin: { word: 'PENGUIN', icon: '🐧', speed: 40, h: 75 },
   chick: { word: 'CHICK', icon: '🐣', speed: 30, h: 40 },
   adelie: { word: 'ADELIE', icon: '🐧', speed: 50, h: 50 },
@@ -40,6 +40,7 @@ const Wildlife = {
   // Where its feet go: on the ground, or at the top of the water for swimmers and anything over the sea.
   groundY(x, a) {
     const tx = Math.floor(x / TS);
+    if (a && WILD_ANIMALS[a.kind].wade) return World.surfaceAt(tx) * TS;   // waders stand on the bottom
     if (World.get(tx, SURF) === T.WATER || (a && WILD_ANIMALS[a.kind].water)) return SURF * TS + (a && (a.kind === 'whale' || a.kind === 'orca') ? 0 : a && a.kind === 'hippo' ? 34 : 12);
     return World.surfaceAt(tx) * TS;
   },
@@ -55,6 +56,7 @@ const Wildlife = {
     for (const a of this.list) {
       const def = WILD_ANIMALS[a.kind];
       a.t += dt; a.st -= dt;
+      const dir0 = a.dir;
       const near = Math.abs(pb.x - a.x) < 200 && Math.abs(pb.y - a.y) < 160;
       let speed = def.speed;
       switch (a.kind) {
@@ -71,7 +73,7 @@ const Wildlife = {
           }
           if (a.state === 'spray') { speed = 0; if (Math.random() < 0.5) this.drop(a.x + a.dir * 110, a.y - 150, a.dir); if (a.st <= 0) { a.state = 'walk'; a.dir = -a.dir; a.st = rand(6, 10); } break; }
           // Off to the waterhole for a spray, now and then.
-          if (a.st <= 0 && a.water !== undefined) { a.dir = Math.sign(a.water - a.x); if (Math.abs(a.water - a.x) < 20) { a.state = 'spray'; a.st = 3.5; a.dir = 1; Sound.tone(260, 0.5, 'sawtooth', 0.05, 420); } }
+          if (a.st <= 0 && a.water !== undefined) { a.toWater = true; a.dir = Math.sign(a.water - a.x) || 1; if (Math.abs(a.water - a.x) < 20) { a.toWater = false; a.state = 'spray'; a.st = 3.5; a.dir = 1; Sound.tone(260, 0.5, 'sawtooth', 0.05, 420); } }
           break;
         case 'hippo': {
           // Wallow in the water, yawn now and then, climb out to graze on the bank, then back in.
@@ -79,8 +81,8 @@ const Wildlife = {
           if (a.state === 'yawn') { speed = 0; if (a.st <= 0) { a.state = 'swim'; a.st = rand(5, 9); } break; }
           if (a.state === 'out') { a.dir = Math.sign(a.bank - a.x) || 1; speed = 35; if (Math.abs(a.bank - a.x) < 16) { a.state = 'graze'; a.st = rand(6, 10); } break; }
           if (a.state === 'graze') {
-            speed = Math.sin(a.t * 0.7) > 0.3 ? 18 : 0; a.dir = Math.sign(a.bank - a.x) || a.dir;
-            if (Math.abs(a.bank - a.x) < 8) a.dir = -a.dir;
+            speed = Math.sin(a.t * 0.7) > 0.3 ? 18 : 0;   // amble up and down a stretch of bank
+            if (a.x > a.bank + 2 * TS) a.dir = -1; else if (a.x < a.bank - 2 * TS) a.dir = 1;
             if (a.st <= 0) a.state = 'in';
             break;
           }
@@ -173,15 +175,19 @@ const Wildlife = {
           if (a.st <= 0) { a.state = a.state === 'idle' ? 'walk' : 'idle'; a.st = rand(2, 6); if (a.state === 'walk') a.dir = pick([-1, 1]); }
           if (a.state === 'idle') speed = 0;
       }
+      // A turn only sticks if it's been half a second since the last one, so no two rules can ever
+      // make an animal jitter back and forth on the spot.
+      a.turnT = Math.max(0, (a.turnT || 0) - dt);
+      if (a.dir !== dir0) { if (a.turnT > 0) a.dir = dir0; else a.turnT = 0.5; }
       a.vx = a.dir * speed;
       let nx = a.x + a.vx * dt;
       // Stay near home (unless following you or sliding), never walk into the sea unless a swimmer, never off the world.
       // After turning round, wait a moment before turning again, so two rules can never flip it back and forth.
-      a.turnT = Math.max(0, (a.turnT || 0) - dt);
       const turn = d => { if (a.turnT > 0) return false; a.dir = d; a.turnT = 0.5; return true; };
-      if (!a.follow && !a.slider && !a.mum && Math.abs(nx - a.home) > a.range * TS && Math.sign(a.home - a.x) !== a.dir) { turn(Math.sign(a.home - a.x)); nx = a.x; }
+      if (!a.follow && !a.slider && !a.mum && !a.toWater && Math.abs(nx - a.home) > a.range * TS && Math.sign(a.home - a.x) !== a.dir) { turn(Math.sign(a.home - a.x)); nx = a.x; }
       if (!def.water && !def.amphib && !a.slider && !a.follow && this.overWater(nx) !== this.overWater(a.x)) { turn(-a.dir); nx = a.x; }
       if (def.water && !this.seaAt(nx)) { turn(-a.dir); nx = a.x; }
+      if (def.wade && World.surfaceAt(Math.floor(nx / TS)) > SURF + 1) { turn(-a.dir); nx = a.x; }   // waders keep to the shallows
       a.x = clamp(nx, 3 * TS, ((World.limitW || WORLD_W) - 3) * TS);
       a.y = lerp(a.y, this.groundY(a.x, a), Math.min(1, dt * 12));
       if (a.kind === 'adelie' && speed) a.hop = Math.abs(Math.sin(a.t * 9)) * 8; else if (a.kind !== 'squirrel') a.hop = 0;
@@ -537,8 +543,15 @@ function drawAnimal(c, a) {
       break;
     }
     case 'flamingo': {
-      limb(c, [0, 0, 0, -52], 3, '#f783ac');
-      limb(c, [0, -40, 8, -46, 2, -52], 3, '#f783ac');   // the other leg tucked up
+      // Long thin legs that bend backwards at the knee, on little webbed feet. Usually one is tucked up.
+      const step = st === 'walk' ? Math.sin(t * 4) * 6 : 0, leg = (fx, k) => {
+        c.strokeStyle = '#e64980'; c.lineWidth = 3.4; c.lineCap = 'round';
+        c.beginPath(); c.moveTo(0, -56); c.lineTo(-5 + k, -28); c.lineTo(fx, 0); c.stroke();
+        poly(c, [fx - 3, 0, fx + 9, 0, fx + 4, -4], '#e64980', 0);
+      };
+      leg(step, step * 0.5);
+      if (st === 'walk') leg(-step, -step * 0.5);
+      else { c.strokeStyle = '#e64980'; c.lineWidth = 3; c.beginPath(); c.moveTo(0, -56); c.lineTo(-9, -46); c.lineTo(-1, -40); c.stroke(); }   // tucked up
       ell(c, 0, -62, 18, 11, '#ff8fab');
       const bob = Math.sin(t * 1.5) * 4;
       limb(c, [12, -66, 22, -84, 12, -96 + bob], 4, '#ff8fab');

@@ -215,11 +215,16 @@ const Flight = {
     c.fillStyle = '#339af0'; c.fillRect(0, 0, W, H);
     c.strokeStyle = 'rgba(255,255,255,0.3)'; c.lineWidth = 3;
     for (let i = 0; i < 14; i++) { const y = (i * 47 + this.t * 10) % H; c.beginPath(); c.moveTo((i * 97) % W, y); c.quadraticCurveTo((i * 97) % W + 20, y - 8, (i * 97) % W + 40, y); c.stroke(); }
-    const k = Math.min(W / 190, H / 130), map = ([lo, la]) => [W / 2 + (lo - 72) * k, H / 2 + (-la - 22) * k];
+    // To Africa: a flat map. To Antarctica: looking down on the South Pole, Australia at the top, so the whole
+    // continent shows its real shape (the Peninsula, the Weddell and Ross Seas).
+    const polar = !(this.dest === 'africa' || this.from === 'africa');
+    const k = polar ? Math.min(H / 112, W / 120) : Math.min(W / 190, H / 130), cy = H * 0.68;
+    const map = polar
+      ? ([lo, la]) => { const r = (90 + la) * k, a = (lo - 115) * Math.PI / 180; return [W / 2 + r * Math.sin(a), cy - r * Math.cos(a)]; }
+      : ([lo, la]) => [W / 2 + (lo - 72) * k, H / 2 + (-la - 22) * k];
     const shape = (pts, fill) => { c.beginPath(); pts.forEach((p, i) => { const [x, y] = map(p); if (i) c.lineTo(x, y); else c.moveTo(x, y); }); c.closePath(); fillStroke(c, fill, 4); };
     shape(AUS, '#f4c27a'); shape(TAS, '#f4c27a');
-    shape(AFRICA_MAP, '#94d82d');
-    shape([[-20, -66], [40, -68], [80, -66], [120, -66], [160, -70], [175, -78], [175, -90], [-20, -90]], '#f8f9fa');
+    if (polar) shape(ANTARCTICA_MAP, '#f8f9fa'); else shape(AFRICA_MAP, '#94d82d');
     const lab = (txt, [x, y], dy) => { c.font = `800 20px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = OUT; c.fillText(txt, x, y + dy); };
     const pe = map(PERTH), there = map(this.dest === 'africa' || this.from === 'africa' ? SERENGETI : ANTARCTIC_BASE);
     ell(c, pe[0], pe[1], 7, 7, '#e8262b', 3); lab('Perth', pe, 22);
@@ -241,7 +246,24 @@ const Flight = {
 };
 // Rough outline of Africa, and where the jet lands there and in Antarctica (longitude, latitude).
 const AFRICA_MAP = [[-17, 15], [-16, 21], [-10, 30], [-5, 36], [10, 37], [20, 32], [32, 31], [35, 22], [43, 12], [51, 12], [42, -2], [40, -15], [35, -25], [27, -34], [18, -34], [12, -17], [9, -1], [-8, 5], [-17, 15]];
-const SERENGETI = [35, -2.5], ANTARCTIC_BASE = [110, -68];
+// Antarctica's coast (ice shelves included), longitude and latitude, from the Peninsula round to the Ross Sea.
+const ANTARCTICA_MAP = [
+  [-57, -63.2], [-58, -64.5], [-61, -67], [-62, -70], [-61, -73], [-60, -75.5],   // the Peninsula's east side
+  [-55, -77.5], [-45, -78.6], [-36, -78], [-30, -76.5], [-24, -74.8], [-16, -72.8],   // the Weddell Sea, Filchner front, Coats Land
+  [-10, -71.2], [-4, -70.4], [3, -70.1], [10, -70.2], [16, -69.9], [22, -70.3], [28, -69.8],   // Queen Maud Land
+  [33, -69.3], [37, -69.5], [40, -68.6], [44, -67.9], [48, -67], [51, -66.4], [55, -66.4],   // Lützow-Holm Bay, Enderby Land
+  [59, -67.3], [63, -67.6], [67, -67.8], [69.5, -68.9], [71, -69.8], [73.5, -69.9], [75, -69.2],   // Mawson, the Amery Ice Shelf
+  [77, -69.4], [80, -67.8], [84, -66.9], [88, -66.6], [92, -66.4], [95, -65.6], [99, -64.9],   // Davis, the Shackleton Ice Shelf
+  [102, -65.2], [104, -66], [107, -66.5], [110.5, -66.2], [114, -66.6], [118, -66.9], [122, -66.6],   // Casey
+  [127, -66.3], [132, -66.1], [136, -66.2], [140, -66.7], [144, -67.2], [148, -68.1],   // Dumont d'Urville
+  [152, -68.6], [156, -69.2], [160, -69.9], [164, -70.8], [168, -71], [170.3, -71.3],   // Oates Land to Cape Adare
+  [170.5, -72.4], [169, -73.6], [166, -74.5], [164, -75.8], [163, -76.9], [165, -77.7], [167, -77.9],   // Victoria Land to McMurdo
+  [172, -77.9], [178, -78.2], [185, -78.6], [192, -78.4], [198, -78.4], [202, -77.8],   // the Ross Ice Shelf front
+  [205, -77], [210, -76.2], [215, -75.6], [220, -75], [226, -74.2], [232, -73.8], [238, -74],   // Marie Byrd Land
+  [244, -74.6], [250, -74.8], [256, -75], [260, -73.2], [264, -72.4], [268, -72.6], [274, -73.2],   // Pine Island Bay, Thurston Island
+  [280, -73.3], [285, -72.8], [288, -71.2], [290, -69.4], [292, -67.6], [294, -66.2], [296, -65], [299, -63.6],   // the Bellingshausen Sea, the Peninsula's west side
+];
+const SERENGETI = [35, -2.5], ANTARCTIC_BASE = [110.5, -66.4];
 
 // The mobile stairs up to a jet's front door: a little truck with a sloping staircase and a handrail.
 function drawAirstairs(c) {
