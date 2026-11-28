@@ -249,7 +249,8 @@ async function stickDrag(page, dx, dy, ms) {
 // 11. Play-fighting: bite, headbutt or tail whack sends dinos running.
 {
   const page = await open({ width: 960, height: 540 });
-  await page.evaluate(() => { localStorage.clear(); Game.newWorld(); Game.startPlay('rex'); Jobs.t = 1e9; });
+  // The game's own clock is stopped here and every frame is stepped by hand, so a busy machine can't change the result.
+  await page.evaluate(() => { Game.loop = () => {}; localStorage.clear(); Game.newWorld(); Game.startPlay('rex'); Jobs.t = 1e9; });
   check(await page.evaluate(() => NPCs.list.filter(n => !n.vehicle).length) >= 16, 'lots of dinos wandering about');
   for (const type of await page.evaluate(() => DINO_KEYS)) {
     const r = await page.evaluate(type => {
@@ -260,7 +261,6 @@ async function stickDrag(page, dx, dy, ms) {
       Game.snapCamera();
       return { x: n.body.x, id: n.id };
     }, type);
-    await page.waitForTimeout(100);
     await page.keyboard.press('Space');
     // Step a second of game time ourselves: on a busy machine a second of wall-clock time is less.
     await page.evaluate(() => { for (let i = 0; i < 60; i++) { Game.update(1 / 60); Input.endFrame(); } });
@@ -273,6 +273,8 @@ async function stickDrag(page, dx, dy, ms) {
       Game.loop = () => {}; Game.startPlay(type);
       const n = NPCs.list.find(n => !n.vehicle && !n.baby && n.type !== 'ptero');
       n.fighter = false; n.need = null; n.scaredT = 0; n.body.x = 30 * TS; n.body.y = World.surfaceAt(30) * TS - 0.01; n.body.vx = 0; n.state = 'idle'; n.dir = 0; n.timer = 99;
+      // Clear the way: any other dino in between would (rightly) take the charge instead.
+      for (const m of NPCs.list) if (m !== n && !m.vehicle && Math.abs(m.body.x - 28 * TS) < 12 * TS) { m.body.x = 300 * TS; m.body.y = World.surfaceAt(300) * TS - 0.01; }
       Player.body.x = n.body.x - 4 * TS; Player.body.y = n.body.y; Player.facing = 1; Player.body.vx = 0; Player.attackCool = 0;
       const x0 = Player.body.x; Player.attack();
       for (let i = 0; i < 60; i++) { Game.update(1 / 60); Input.endFrame(); }
