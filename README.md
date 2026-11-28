@@ -114,6 +114,8 @@ On the Moon everyone wears a space suit and helmet. There's a flying saucer park
 
 ## The Pilbara
 
+Every place the jet flies to has a proper airport, well away from the edge of the world: a terminal building (a tin FIFO shed in the Pilbara, a glass terminal in Melbourne, a thatched lodge in Africa, a red hut on stilts in Antarctica), a control tower with a turning radar, and a runway. When the jet is parked, a stair truck stands at its door and you walk up the stairs to get on; it always takes off away from the wall.
+
 Hop aboard the big FIFO jet at the airport and pick ⛏️ MINE: the pilot flies you to an iron ore mine in the Pilbara, no driving needed. On site everyone wears hi-vis and a hard hat. Icons top left show the seven steps, and an arrow points to what's next:
 
 1. **Drill:** drive the blast hole drill into the pit and hold the button to drill holes in the rock.

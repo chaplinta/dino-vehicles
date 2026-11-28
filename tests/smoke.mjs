@@ -1150,6 +1150,32 @@ async function stickDrag(page, dx, dy, ms) {
   await page.close();
 }
 
+// 32. Airports: a terminal, control tower and runway at every stop, stairs up to the jet, and it never hits a wall.
+{
+  const page = await open({ width: 960, height: 540 });
+  await page.evaluate(() => {
+    Game.loop = () => {}; Sound.say = () => {}; localStorage.clear(); Game.newWorld(); Game.startPlay('rex'); Jobs.t = 1e9; Asteroid.left = 1e9; Game.stars = 200; Vehicles.spawnMissing();
+    window.run = n => { for (let i = 0; i < n; i++) { Game.update(1 / 60); Input.endFrame(); } ctx.setTransform(viewK, 0, 0, viewK, 0, 0); Game.draw(ctx); };
+    window.jet = () => Vehicles.list.find(v => v.kind === 'jet');
+    window.board = () => { const j = jet(); if (Player.vehicle) Vehicles.exit(Player); Player.body.x = j.body.x; Player.body.y = j.body.y - 10; Vehicles.enter(Player, j); run(2); };
+    window.takeoff = () => { const j = jet(), lim = (World.limitW || WORLD_W) * TS; let minEdge = 1e9;
+      for (let i = 0; i < 60 * 14 && Game.overlay !== Flight; i++) { run(1); if (j.s.state !== 'idle' && j.s.state !== 'board') minEdge = Math.min(minEdge, j.body.x - 190, lim - j.body.x - 190); }
+      return Game.overlay === Flight && minEdge > 4 * TS; };
+    // Spy on the airstairs being drawn.
+    window.stairs = 0; const real = drawAirstairs; window.drawAirstairs = (...a) => { stairs++; return real(...a); };
+  });
+  check(await page.evaluate(() => ['tower2', 'runway'].every(k => World.props.some(p => p.type === k)) && World.props.some(p => p.type === 'sign' && p.kind === 'airport')), 'home airport: terminal, control tower and runway');
+  for (const dest of ['pilbara', 'melbourne', 'africa', 'antarctica']) {
+    check(await page.evaluate(d => { board(); if (Game.overlay === JetPick) JetPick.pick(d); const ok = takeoff(); Flight.finish(); run(60 * 6); if (Player.vehicle) Vehicles.exit(Player); return ok && Game.away === d; }, dest), `take off from home without touching a wall, land in ${dest}`);
+    check(await page.evaluate(() => { const j = jet(), nose = j.facing < 0 ? j.body.x - 186 : World.limitW * TS - j.body.x - 186; window.stairs = 0; run(1);
+      return nose > 12 * TS && ['terminal', 'tower2', 'runway'].every(k => World.props.some(p => p.type === k)) && stairs > 0; }), `${dest} airport: terminal, tower and runway, the jet well clear of the wall with its stairs out`);
+    check(await page.evaluate(() => { board(); const j = jet(); const walking = j.s.state === 'board'; const ok = takeoff(); window.stairs = 0; Game.draw(ctx); const gone = stairs === 0; Flight.finish(); run(60 * 6); if (Player.vehicle) Vehicles.exit(Player);
+      return walking && ok && gone && !Game.away; }), `board up the stairs in ${dest} and take off away from the wall, stairs left behind`);
+  }
+  check(page.errors.length === 0, 'no page errors: ' + page.errors.join(' | '));
+  await page.close();
+}
+
 // 8. Offline: every file the page loads is in the service worker's cache list.
 {
   const fs = await import('node:fs');

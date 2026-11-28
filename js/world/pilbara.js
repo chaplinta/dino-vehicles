@@ -2,7 +2,7 @@
 // the FIFO jet, puts on hi-vis, then drills, blasts, digs, hauls, trains it to port and loads a ship.
 const PIL = {
   W: 344,                   // open columns; past that is a wall
-  STRIP: [4, 34],           // camp airstrip
+  STRIP: [2, 33],           // camp airstrip
   PIT: [40, 124],           // open pit (ramps down 40-64, floor 64-100, ramps up 100-124)
   FLOOR: SURF + 12,         // pit floor row
   DET: 129,                 // blast detonator (safe, outside the pit)
@@ -58,9 +58,12 @@ function generatePilbara(world, seed) {
     if (free && rng() < 0.35) put(x, SURF - 1, T.SPINIFEX);
   }
   world.genSurf = Int16Array.from(surf);
-  for (const [x, text] of [[24, 'MINE'], [42, 'ROCK'], [125, 'BANG'], [146, 'DUMP'], [174, 'ORE'], [286, 'TIP'], [300, 'SHIP']]) addLabel(world, x, text);
+  for (const [x, text] of [[30, 'MINE'], [42, 'ROCK'], [125, 'BANG'], [146, 'DUMP'], [174, 'ORE'], [286, 'TIP'], [300, 'SHIP']]) addLabel(world, x, text);
   const P = world.props;
-  P.push({ type: 'donga', x: 8, y: SURF }, { type: 'donga', x: 14, y: SURF }, { type: 'windsock', x: 31, y: SURF });
+  P.push({ type: 'donga', x: 35.5, y: SURF }, { type: 'windsock', x: 32, y: SURF });
+  // The airport: a terminal, a control tower and the runway, well clear of the wall.
+  P.push({ type: 'terminal', x: 7.5, y: SURF, w: 9, style: 'pilbara', word: 'FIFO', flag: '#e8590c' }, { type: 'tower2', x: 14.5, y: SURF }, { type: 'runway', x: 16, x1: 31, y: SURF });
+
   P.push({ type: 'pilsign', x: 37, y: SURF });
   P.push({ type: 'detonator', x: PIL.DET + 0.5, y: SURF });
   P.push({ type: 'opf', x: PIL.HOPPER, y: SURF });
@@ -102,7 +105,7 @@ const Pilbara = {
     NPCs.worker('ute', 36, 'tri', routeScript([36, 150]));   // site ute along the plain
     // Land on the camp strip.
     jet.facing = 1;
-    VEHICLE_DEFS.jet.landAt(jet, 18);
+    VEHICLE_DEFS.jet.landAt(jet, 24);
     Game.overlay = null;
     Game.snapCamera();
     Game.configurePlay();

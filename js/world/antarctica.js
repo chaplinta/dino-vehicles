@@ -3,7 +3,7 @@
 // Across the sea, a small hidden valley where a few ice age animals live, and two are frozen in the ice.
 const ANT = {
   W: 372,
-  STRIP: [4, 34],
+  STRIP: [2, 36],
   HUT: 46,
   COLONY: [62, 134],
   HILL: [136, 156, 162, 214],   // up from, top from, top to, down to
@@ -54,9 +54,12 @@ function generateAntarctica(world, seed) {
   }
   P.push({ type: 'an_berg', x: 266, y: SURF });
   P.push({ type: 'an_pad', x: 38.5, y: SURF });
-  P.push({ type: 'windsock', x: 31, y: SURF });
+  P.push({ type: 'windsock', x: 34, y: SURF });
+  // The airport: a terminal, a control tower and the runway, well clear of the wall.
+  P.push({ type: 'terminal', x: 7.5, y: SURF, w: 9, style: 'antarctica', word: 'ICE', flag: '#1c7ed6' }, { type: 'tower2', x: 14.5, y: SURF }, { type: 'runway', x: 16, x1: 36, y: SURF });
+
   P.push({ type: 'an_hut', x: ANT.HUT + 0.5, y: SURF });
-  for (const [x, text] of [[24, 'JET'], [42, 'HUT'], [96, 'HUG'], [168, 'SLIP'], [216, 'SEA'], [292, 'OLD'], [310, 'FUR'], [334, 'TUSK'], [358, 'DIG']]) addLabel(world, x, text);
+  for (const [x, text] of [[32, 'JET'], [42, 'HUT'], [96, 'HUG'], [168, 'SLIP'], [216, 'SEA'], [292, 'OLD'], [310, 'FUR'], [334, 'TUSK'], [358, 'DIG']]) addLabel(world, x, text);
 }
 
 const Antarctica = {
@@ -87,7 +90,7 @@ const Antarctica = {
     W_.add('squirrel', (ANT.LAKE[0] + ANT.LAKE[1]) / 2, { range: 12, state: 'hold', scale: 0.85 });   // and a little squirrel with its acorn
     W_.add('skua', 120, { range: 70, y0: (SURF - 14) * TS });
     jet.facing = 1;
-    VEHICLE_DEFS.jet.landAt(jet, 18);
+    VEHICLE_DEFS.jet.landAt(jet, 24);
     Game.overlay = null;
     Game.snapCamera();
     Game.configurePlay();

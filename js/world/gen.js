@@ -139,7 +139,7 @@ function generateWorld(world, seed) {
     put(x, SURF, T.CONCRETE); put(x, SURF + 1, T.DIRT);
   }
   building(world, 92, SURF, 7, 5, { wall: T.CONCRETE, roof: T.ROOF, sign: 'airport' });
-  props.push({ type: 'windsock', x: 73, y: SURF });
+  props.push({ type: 'windsock', x: 73, y: SURF }, { type: 'tower2', x: 70.5, y: SURF }, { type: 'runway', x: 72, x1: 92, y: SURF });
 
   // Town: road, houses, fire station, hospital, police.
   for (let x = 100; x < 215; x++) { surf[x] = SURF; put(x, SURF, T.ROAD); for (let y = SURF - 8; y < SURF; y++) put(x, y, T.AIR); }

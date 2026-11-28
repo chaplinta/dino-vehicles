@@ -209,6 +209,9 @@ function drawProps(c, camX, camY) {
     } else if (PILBARA_PROPS.has(p.type)) {
       if (sx < -700 || sx > Game.viewW + 700) continue;
       drawPilbaraProp(c, p, sx, p.y * TS - camY);
+    } else if (AIRPORT_PROPS.has(p.type)) {
+      if (sx < -500 || sx > Game.viewW + 500) continue;
+      drawAirportProp(c, p, sx, p.y * TS - camY);
     } else if (AFRICA_PROPS.has(p.type)) {
       if (sx < -300 || sx > Game.viewW + 300) continue;
       drawAfricaProp(c, p, sx, p.y * TS - camY);

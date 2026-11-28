@@ -33,7 +33,12 @@ defVehicle('jet', {
       moveBody(b, dt, { step: 1 });
       s.pitch = lerp(s.pitch, 0, dt * 4);
       // Doors shut, engines spool up, off we go.
-      if (s.state === 'board' && s.t > 3.5) { s.state = 'roll'; s.t = 0; Sound.noise(2.5, 0.3, 'lowpass', 700, 0, 1800); }
+      if (s.state === 'board' && s.t > 3.5) {
+        // Turn to face the open side for take-off, never toward a nearby wall.
+        const ahead = v.facing > 0 ? (World.limitW || WORLD_W) * TS - b.x : b.x;
+        if (ahead < 60 * TS) v.facing = -v.facing;
+        s.state = 'roll'; s.t = 0; Sound.noise(2.5, 0.3, 'lowpass', 700, 0, 1800);
+      }
     } else if (s.state === 'roll') {
       // Take-off run: engines roar, wheels spin, the nose lifts.
       b.vx += v.facing * 650 * dt;
@@ -42,11 +47,12 @@ defVehicle('jet', {
       if (s.t > 0.6) s.pitch = lerp(s.pitch, -0.25, dt * 4);
       if (s.t > 0.8) { s.state = 'climb'; s.t = 0; Sound.say('Wheels up!'); }
     } else if (s.state === 'climb') {
-      b.vx = v.facing * Math.min(720, Math.abs(b.vx) + 300 * dt);
-      b.vy = Math.max(-620, b.vy - 1400 * dt);
+      // A steep climb, so it's high in the sky long before it could reach a wall.
+      b.vx = v.facing * Math.min(560, Math.abs(b.vx) + 300 * dt);
+      b.vy = Math.max(-950, b.vy - 1900 * dt);
       b.x = clamp(b.x + b.vx * dt, 4 * TS, ((World.limitW || WORLD_W) - 4) * TS);
       b.y += b.vy * dt;
-      s.pitch = lerp(s.pitch, -0.35, dt * 3);
+      s.pitch = lerp(s.pitch, -0.45, dt * 3);
       s.gear = Math.max(0, s.gear - dt * 1.5);
       if (b.y < -700) { s.state = 'away'; Flight.start(v); }
     } else if (s.state === 'land') {
@@ -90,7 +96,7 @@ defVehicle('jet', {
     // Passenger windows: you in the front one, other FIFO dinos in hi-vis behind.
     for (let i = 0; i < 7; i++) {
       const wx = -84 + i * 22;
-      if (i === 6 && v.driver) {
+      if (i === 6 && v.driver && !(s.state === 'board' && s.t < 1.6)) {
         c.save(); ell(c, wx, -48, 8, 9, '#bdf3ff', 0); c.beginPath(); c.ellipse(wx, -48, 8, 9, 0, 0, TAU); c.clip(); v.drawDriver(c, wx - 1, -36, 0.17); c.restore();
         ell(c, wx, -48, 8, 9, null, 2.5);
         continue;
@@ -107,6 +113,16 @@ defVehicle('jet', {
     poly(c, [-20, -34, 40, -34, 10, -4, -30, -6], '#adb5bd', 4);
     rbox(c, 0, -26, 40, 16, 8, '#495057', 3);
     ell(c, 38, -18, 4, 7, '#212529', 0);
+    // Parked: the front door is open and the airstair truck is pulled up to it.
+    if ((s.state === 'idle' || s.state === 'board') && g > 0.9) {
+      rbox(c, 58, -58, 12, 26, 3, '#495057', 2);   // open door
+      drawAirstairs(c);
+      if (s.state === 'board' && s.t < 1.6 && v.driver) {
+        // Walking up the stairs to get on.
+        const k = s.t / 1.6;
+        drawDino(c, lerp(116, 66, k), lerp(-4, -32, k), 0.13, v.driver.type || 'rex', { t: v.t, walk: v.t * 12, flip: true });
+      }
+    }
     c.restore();
   },
 });
@@ -226,6 +242,75 @@ const Flight = {
 // Rough outline of Africa, and where the jet lands there and in Antarctica (longitude, latitude).
 const AFRICA_MAP = [[-17, 15], [-16, 21], [-10, 30], [-5, 36], [10, 37], [20, 32], [32, 31], [35, 22], [43, 12], [51, 12], [42, -2], [40, -15], [35, -25], [27, -34], [18, -34], [12, -17], [9, -1], [-8, 5], [-17, 15]];
 const SERENGETI = [35, -2.5], ANTARCTIC_BASE = [110, -68];
+
+// The mobile stairs up to a jet's front door: a little truck with a sloping staircase and a handrail.
+function drawAirstairs(c) {
+  rbox(c, 96, -16, 44, 12, 3, '#f8f9fa', 2);   // truck bed
+  rbox(c, 126, -28, 16, 14, 3, '#ffd43b', 2);   // cab
+  rbox(c, 130, -26, 9, 6, 2, '#bdf3ff', 1);
+  drawWheel(c, 104, -4, 5, 0, '#adb5bd'); drawWheel(c, 132, -4, 5, 0, '#adb5bd');
+  poly(c, [66, -32, 74, -32, 122, -12, 112, -12], '#dee2e6', 2);   // the staircase
+  c.strokeStyle = '#868e96'; c.lineWidth = 1.5;
+  for (let i = 1; i < 6; i++) { const k = i / 6; c.beginPath(); c.moveTo(lerp(70, 117, k) - 4, lerp(-32, -12, k)); c.lineTo(lerp(70, 117, k) + 4, lerp(-32, -12, k)); c.stroke(); }
+  c.strokeStyle = '#ffd43b'; c.lineWidth = 2.5; c.beginPath(); c.moveTo(70, -44); c.lineTo(118, -24); c.stroke();   // handrail
+  limb(c, [70, -44, 70, -32], 2, '#ffd43b', 0); limb(c, [118, -24, 118, -12], 2, '#ffd43b', 0);
+}
+
+// Airports: a terminal building (with a look for each place), a control tower, and runway markings.
+const AIRPORT_PROPS = new Set(['terminal', 'tower2', 'runway']);
+function drawAirportProp(c, p, sx, sy) {
+  const t = Game.t;
+  if (p.type === 'runway') {
+    const w = (p.x1 - p.x) * TS;
+    c.fillStyle = 'rgba(255,255,255,0.85)';
+    for (let x = 40; x < w - 20; x += 64) c.fillRect(sx + x, sy + 12, 34, 5);   // dashed centre line
+    for (let i = 0; i < 4; i++) c.fillRect(sx + 4, sy + 4 + i * 6, 22, 3);   // threshold stripes
+    return;
+  }
+  if (p.type === 'tower2') {
+    rbox(c, sx - 12, sy - 210, 24, 210, 4, '#ced4da', 3);
+    for (let y = sy - 190; y < sy - 10; y += 30) { c.fillStyle = '#adb5bd'; c.fillRect(sx - 10, y, 20, 4); }
+    rbox(c, sx - 34, sy - 250, 68, 40, 8, '#bdf3ff', 3);
+    for (let i = 1; i < 4; i++) limb(c, [sx - 34 + i * 17, sy - 250, sx - 34 + i * 17, sy - 210], 2, '#495057', 0);
+    rbox(c, sx - 40, sy - 258, 80, 10, 4, '#495057', 3);
+    const r = Math.sin(t * 3);
+    limb(c, [sx, sy - 258, sx, sy - 274], 3, '#868e96');
+    ell(c, sx, sy - 278, 4 + Math.abs(r) * 14, 5, '#f8f9fa', 2);   // turning radar
+    ell(c, sx + 26, sy - 262, 3, 3, Math.floor(t * 2) % 2 ? '#ff6b6b' : '#c92a2a', 0);
+    return;
+  }
+  // The terminal.
+  const w = p.w * TS, x0 = sx - w / 2, style = p.style;
+  if (style === 'africa') {
+    rbox(c, x0, sy - 90, w, 90, 4, '#c69c6d', 3);   // wooden walls
+    for (let x = x0 + 12; x < x0 + w; x += 16) limb(c, [x, sy - 88, x, sy - 2], 1.5, 'rgba(90,60,30,0.35)', 0);
+    poly(c, [x0 - 24, sy - 86, sx, sy - 170, x0 + w + 24, sy - 86], '#d4a24c', 3);   // thatched roof
+    c.strokeStyle = 'rgba(120,80,20,0.5)'; c.lineWidth = 2;
+    for (let i = 1; i < 10; i++) { const k = i / 10; c.beginPath(); c.moveTo(lerp(x0 - 24, sx, k), lerp(sy - 86, sy - 170, k)); c.lineTo(lerp(x0 - 24, x0 + w + 24, k), sy - 86); c.stroke(); }
+    rbox(c, x0 - 14, sy - 10, w + 28, 10, 2, '#8a5a2b', 2);   // deck
+  } else if (style === 'melbourne') {
+    rbox(c, x0, sy - 100, w, 100, 6, '#a5d8ff', 3);   // glass walls
+    for (let x = x0 + 18; x < x0 + w; x += 22) limb(c, [x, sy - 98, x, sy - 2], 2, '#4dabf7', 0);
+    c.beginPath(); c.moveTo(x0 - 16, sy - 96); c.quadraticCurveTo(sx, sy - 150, x0 + w + 16, sy - 96); c.closePath(); fillStroke(c, '#f8f9fa', 3);   // curved roof
+  } else if (style === 'antarctica') {
+    for (const dx of [-0.35, 0, 0.35]) limb(c, [sx + dx * w, sy, sx + dx * w, sy - 24], 6, '#495057');   // on stilts
+    rbox(c, x0, sy - 110, w, 86, 8, '#e03131', 3);
+    c.beginPath(); c.moveTo(x0 - 6, sy - 106); c.quadraticCurveTo(sx, sy - 160, x0 + w + 6, sy - 106); c.closePath(); fillStroke(c, '#f1f3f5', 3);   // rounded hangar roof
+  } else {   // Pilbara: corrugated iron in red-dust colours
+    rbox(c, x0, sy - 86, w, 86, 3, '#e3b18c', 3);
+    for (let x = x0 + 6; x < x0 + w; x += 8) limb(c, [x, sy - 84, x, sy - 2], 1.5, 'rgba(140,70,40,0.35)', 0);
+    poly(c, [x0 - 14, sy - 84, x0 + w + 14, sy - 96, x0 + w + 14, sy - 84], '#adb5bd', 3);
+  }
+  // Doors, windows, a sign to read and a little flag.
+  const top = style === 'antarctica' ? sy - 110 : style === 'melbourne' ? sy - 100 : sy - 90;
+  rbox(c, sx - 16, (style === 'antarctica' ? sy - 24 : sy) - 50, 32, 50, 4, '#495057', 3);
+  if (style !== 'melbourne') for (const dx of [-w * 0.32, w * 0.32]) rbox(c, sx + dx - 16, top + 22, 32, 24, 4, '#bdf3ff', 3);
+  rbox(c, sx - 52, top - 64, 104, 34, 8, '#fff', 3);
+  bigText(c, p.word, sx, top - 46, 24, OUT);
+  limb(c, [x0 + w - 10, top, x0 + w - 10, top - 70], 3, '#868e96');
+  const wv = Math.sin(t * 4) * 3;
+  poly(c, [x0 + w - 8, top - 70, x0 + w + 22, top - 66 + wv, x0 + w + 22, top - 50 + wv, x0 + w - 8, top - 54], p.flag || '#1c7ed6', 2);
+}
 
 // Boarding the jet at home: two big pictures to pick where to fly.
 const JetPick = {

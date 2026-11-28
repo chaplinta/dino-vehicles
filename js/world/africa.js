@@ -2,7 +2,7 @@
 // at the waterhole, giraffes at the acacias, a herd of zebras, meerkats, and Kilimanjaro far off.
 const AFR = {
   W: 300,
-  STRIP: [4, 34],
+  STRIP: [2, 38],
   KOPJE: [62, 90],           // Pride Rock: climb up the left, a jutting ledge on the right
   HOLE: [128, 159],          // the waterhole
   ACACIAS: [48, 104, 172, 212, 270],
@@ -37,11 +37,14 @@ function generateAfrica(world, seed) {
   for (let x = AFR.STRIP[0]; x < AFR.STRIP[1]; x++) world.t[SURF * Wt + x] = T.ROAD;
   world.genSurf = Int16Array.from(surf);
   const P = world.props;
-  P.push({ type: 'windsock', x: 31, y: SURF });
+  P.push({ type: 'windsock', x: 36, y: SURF });
+  // The airport: a terminal, a control tower and the runway, well clear of the wall.
+  P.push({ type: 'terminal', x: 7.5, y: SURF, w: 9, style: 'africa', word: 'AFRICA', flag: '#2b8a3e' }, { type: 'tower2', x: 14.5, y: SURF }, { type: 'runway', x: 16, x1: 38, y: SURF });
+
   for (const x of AFR.ACACIAS) P.push({ type: 'af_acacia', x: x + 0.5, y: surf[x], s: 0.9 + (x % 3) * 0.12 });
   P.push({ type: 'af_baobab', x: AFR.BAOBAB + 0.5, y: surf[AFR.BAOBAB] });
   for (const x of AFR.MOUNDS) P.push({ type: 'af_mound', x: x + 0.5, y: surf[x] });
-  for (const [x, text] of [[24, 'JET'], [66, 'LION'], [114, 'BIG'], [126, 'MUD'], [168, 'TALL'], [234, 'POP'], [258, 'RUN']]) addLabel(world, x, text);
+  for (const [x, text] of [[34, 'JET'], [66, 'LION'], [114, 'BIG'], [126, 'MUD'], [168, 'TALL'], [234, 'POP'], [258, 'RUN']]) addLabel(world, x, text);
 }
 
 const Africa = {
@@ -65,7 +68,7 @@ const Africa = {
     W_.add('warthog', 222, { range: 6 }); W_.add('warthog', 226, { range: 6, scale: 0.7 });
     for (const x of AFR.MEERKATS) W_.add('meerkat', x, { range: 0, state: 'up' });
     jet.facing = 1;
-    VEHICLE_DEFS.jet.landAt(jet, 18);
+    VEHICLE_DEFS.jet.landAt(jet, 24);
     Game.overlay = null;
     Game.snapCamera();
     Game.configurePlay();

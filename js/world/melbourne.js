@@ -2,7 +2,7 @@
 // with a bike path and jumps, the MCG, a coffee cart, and four seasons in one day.
 const MEL = {
   W: 320,                    // open columns; past that is a wall
-  STRIP: [4, 34],            // Tullamarine airstrip
+  STRIP: [2, 37],            // Tullamarine airstrip
   TRAM: [42, 298],           // tram line along the street
   RIVER: [150, 186],         // the Yarra, under Princes Bridge
   RACK: 190,                 // bike-share rack
@@ -37,7 +37,10 @@ function generateMelbourne(world, seed) {
   for (let x = MEL.STRIP[0]; x < MEL.STRIP[1]; x++) world.t[SURF * Wt + x] = T.ROAD;
   world.genSurf = bed;
   const P = world.props;
-  P.push({ type: 'windsock', x: 31, y: SURF });
+  P.push({ type: 'windsock', x: 35, y: SURF });
+  // The airport: a terminal, a control tower and the runway, well clear of the wall.
+  P.push({ type: 'terminal', x: 7.5, y: SURF, w: 9, style: 'melbourne', word: 'CITY', flag: '#e03131' }, { type: 'tower2', x: 14.5, y: SURF }, { type: 'runway', x: 16, x1: 37, y: SURF });
+
   // City towers, a laneway full of street art, the station, Eureka, the MCG.
   for (const [x, w, h, col] of [[38, 5, 12, '#adb5bd'], [44, 4, 16, '#74c0fc'], [49, 6, 10, '#ced4da'], [78, 5, 18, '#495057'], [84, 6, 13, '#a5d8ff'],
     [91, 4, 20, '#868e96'], [96, 6, 11, '#dee2e6'], [104, 5, 15, '#4dabf7']]) P.push({ type: 'cbd', x, y: SURF, w, h, col });
@@ -51,7 +54,7 @@ function generateMelbourne(world, seed) {
   for (const [x, icon] of MEL.STOPS) P.push({ type: 'tramstop', x, y: SURF, icon });
   P.push({ type: 'ramp', x: 205, w: 4, h: 3, dir: 1, y: SURF });
   P.push({ type: 'ramp', x: 226, w: 4, h: 3, dir: 1, y: SURF });
-  for (const [x, text] of [[24, 'JET'], [48, 'CITY'], [69, 'ART'], [124, 'TRAM'], [166, 'BOAT'], [195, 'CAFE'], [210, 'BIKE'], [262, 'GOAL'], [286, 'STOP']]) addLabel(world, x, text);
+  for (const [x, text] of [[33, 'JET'], [48, 'CITY'], [69, 'ART'], [124, 'TRAM'], [166, 'BOAT'], [195, 'CAFE'], [210, 'BIKE'], [262, 'GOAL'], [286, 'STOP']]) addLabel(world, x, text);
 }
 
 // Tram rails in the road and the overhead wire on poles.
@@ -185,7 +188,7 @@ const Melbourne = {
     for (const [kind, stops] of [['car', [44, 140]], ['car', [300, 190]], ['citybike', [100, 240]], ['van', [36, 120]]]) NPCs.worker(kind, stops[0], pick(DINO_KEYS.filter(k => k !== 'brachio')), routeScript(stops), stops[1] > stops[0] ? 1 : -1);
     this.rain = 0; this.rainT = rand(25, 40);
     jet.facing = 1;
-    VEHICLE_DEFS.jet.landAt(jet, 18);
+    VEHICLE_DEFS.jet.landAt(jet, 24);
     Game.overlay = null;
     Game.snapCamera();
     Game.configurePlay();
