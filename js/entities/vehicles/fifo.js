@@ -460,7 +460,10 @@ defVehicle('haultruck', {
     c.save(); c.translate(-84, -50); c.rotate(-(s.tip || 0) * 0.75);
     poly(c, [0, 0, 112, 0, 124, -48, 112, -58, -6, -58], col, 4);
     const fill = Math.min(1, (s.load || 0) / this.cap);
-    if (fill > 0) ell(c, 58, -58, 54 * Math.max(0.5, fill), 18 * fill + 4, s.ore ? '#7a2e22' : '#c4532a', 3);
+    if (fill > 0 && s.ore) {   // a heap of big rocks
+      const n = 2 + Math.round(fill * 5);
+      for (let i = 0; i < n; i++) drawBoulder(c, 14 + (i * 37) % 90, -60 - (i > 3 ? 14 : 0) - (i % 2) * 6, 11 + (i % 3) * 3, i + 1);
+    } else if (fill > 0) ell(c, 58, -58, 54 * Math.max(0.5, fill), 18 * fill + 4, '#c4532a', 3);
     c.fillStyle = trim; c.fillRect(10, -40, 96, 5); c.fillRect(10, -22, 96, 5);
     c.restore();
     drawRam(c, 10, -50, 10 - Math.sin((s.tip || 0) * 0.75) * 60, -56 - (s.tip || 0) * 50);

@@ -59,7 +59,9 @@ defVehicle('digger', {
       if (s.mode === 'dump' && s.anim < 0.3 && !s.done) {
         s.done = true;
         const truck = Vehicles.list.find(o => o.def.hauls && Math.abs(o.body.x - (v.body.x + v.facing * 110)) < o.body.w / 2 + 70 && Math.abs(o.body.y - v.body.y) < 100);
-        if (truck) {
+        if (Game.away === 'pilbara' && Mine.bucketAtHopper(v.body.x + v.facing * 110, v.body.y)) {
+          Mine.toHopper(s.load.filter(id => id === T.BROKENORE).length, v);   // straight into the crusher
+        } else if (truck) {
           const cap = truck.def.cap || 12, ore = s.load.filter(id => id === T.BROKENORE).length;
           truck.s.load = Math.min(cap, truck.s.load + s.load.length);
           truck.s.ore = Math.min(truck.s.load, (truck.s.ore || 0) + ore);
@@ -108,7 +110,10 @@ defVehicle('digger', {
     c.save(); c.translate(bx, by); c.rotate(tilt);
     poly(c, [-14, -18, 16, -18, 16, 4, 6, 14, -14, 10], '#6b6f78', 4);
     for (let i = 0; i < 3; i++) poly(c, [-12 + i * 9, 10, -8 + i * 9, 18, -4 + i * 9, 11], '#c9cdd4', 2);
-    if (s.load && s.load.length) ell(c, 0, -18, 16, 8, '#a0662e', 3);
+    if (s.load && s.load.length) {
+      if (s.load.includes(T.BROKENORE)) for (const [x, y, r] of [[-7, -20, 8], [6, -22, 9], [0, -28, 7]]) drawBoulder(c, x, y, r, 1);   // big rocks
+      else ell(c, 0, -18, 16, 8, '#a0662e', 3);
+    }
     c.restore();
     // Show where the bucket will dig when the player drives.
     if (v.driver === Player && !(s.load && s.load.length)) {
@@ -221,7 +226,7 @@ defVehicle('crane', {
     s.rep -= dt;
     if (inp.upP || (inp.up && s.rep < 0)) { s.reach = Math.min(8, s.reach + 1); s.rep = 0.2; }
     if (inp.downP || (inp.down && s.rep < 0)) { s.reach = Math.max(1, s.reach - 1); s.rep = 0.2; }
-    if (inp.actionP && !s.falling) this.release(v, BUILD_BLOCKS[v.driver === Player ? Player.block : 1]);
+    if (inp.actionP && !s.falling) this.release(v, (BUILD_BLOCKS[v.driver === Player ? Player.block : 1] ?? T.DIRT));
     if (s.falling) {
       const f = s.falling;
       f.vy += 1400 * dt; f.y += f.vy * dt;
@@ -247,7 +252,7 @@ defVehicle('crane', {
     const minC = Math.min(h.col, Math.floor(v.frontX(4) / TS)), maxC = Math.max(h.col, Math.floor((v.body.x + v.facing * (v.body.w / 2 + 8 * TS)) / TS));
     if (tx < Math.min(minC, maxC) || tx > Math.max(minC, maxC)) return;
     v.s.reach = clamp(Math.round(((tx * TS + TS / 2) - v.body.x) * v.facing / TS - v.body.w / 2 / TS + 0.5), 1, 8);
-    if (!v.s.falling) this.release(v, BUILD_BLOCKS[Player.block]);
+    if (!v.s.falling) this.release(v, BUILD_BLOCKS[Player.block] ?? T.DIRT);
   },
   draw(c, v) {
     const s = v.s;
@@ -273,7 +278,7 @@ defVehicle('crane', {
     c.strokeStyle = OUT; c.lineWidth = 2; c.beginPath(); c.moveTo(bx1, by1); c.lineTo(bx1, by1 + 28); c.stroke();
     if (!s.falling) {
       c.save(); c.translate(bx1 - TS / 2, by1 + 28);
-      const id = BUILD_BLOCKS[v.driver === Player ? Player.block : 1];
+      const id = (BUILD_BLOCKS[v.driver === Player ? Player.block : 1] ?? T.DIRT);
       TILES[id].draw(c, 0, 0, 3, 3); c.strokeStyle = OUT; c.lineWidth = 3; c.strokeRect(0, 0, TS, TS);
       c.restore();
     }

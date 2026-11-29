@@ -5,7 +5,7 @@ const T = {
   CROP: 18, ROOF: 19, CONCRETE: 20, FLOWER: 21,
   MOONDUST: 22, MOONROCK: 23, CRYSTAL: 24, CHEESE: 25, GOLDEGG: 26,
   REDDIRT: 27, IRONORE: 28, BROKENORE: 29, WASTE: 30, SPINIFEX: 31, TREASURE: 32,
-  MAGMA: 33, LAVA: 34, WARMROCK: 35, SNOW: 36, ICE: 37, SAVANNA: 38,
+  MAGMA: 33, LAVA: 34, WARMROCK: 35, SNOW: 36, ICE: 37, SAVANNA: 38, DYNAMITE: 39,
 };
 
 // Per-tile hash so textures look varied but stable.
@@ -274,6 +274,17 @@ defTile(T.SAVANNA, { name: 'savanna grass', draw(c, x, y, tx, ty) {
   for (let i = 0; i < 5; i++) c.fillRect(x + i * 6 + 2, y + 8, 3, 3 + tileHash(tx + i, ty) * 6);
   c.fillStyle = '#f2cf6b'; c.fillRect(x, y, TS, 3);
 } });
+
+// A bundle of dynamite laid at the mine, with its wire. Only in the Pilbara palette.
+defTile(T.DYNAMITE, { name: 'dynamite', solid: false, dig: false, draw(c, x, y) {
+  for (const dx of [8, 14, 20]) { rbox(c, x + dx - 3, y + 12, 7, 20, 2, '#e03131', 1.5); }
+  c.fillStyle = '#212529'; c.fillRect(x + 4, y + 20, 24, 3);
+  c.strokeStyle = '#495057'; c.lineWidth = 2; c.beginPath(); c.moveTo(x + 14, y + 12); c.quadraticCurveTo(x + 18, y + 2, x + 26, y + 4); c.stroke();
+  ell(c, x + 26, y + 4, 3, 3, '#ffd43b', 0);
+} });
+
+// The blocks in the palette: the mine adds dynamite.
+function buildBlocks() { return typeof Game !== 'undefined' && Game.away === 'pilbara' ? [...BUILD_BLOCKS, T.DYNAMITE] : BUILD_BLOCKS; }
 
 function drawTileIcon(c, id) {
   c.clearRect(0, 0, TS, TS);

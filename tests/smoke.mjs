@@ -634,15 +634,17 @@ async function stickDrag(page, dx, dy, ms) {
   await page.evaluate(() => { const t = Mine.vehicle('chargetruck'); into(t); for (const h of [...Mine.holes]) { drive(t, h.x * TS + 16 - 80, 1500); run(90, { action: 1 }); } });
   check(await page.evaluate(() => Mine.holes.every(h => h.charged) && Mine.step === 'blast'), 'explosives truck fills each hole');
   await page.evaluate(() => { Vehicles.exit(Player); Player.body.x = PIL.DET * TS; Player.body.y = SURF * TS - 0.01; run(10); run(1, { enter: 1 }); run(60 * 6); });
-  check(await page.evaluate(() => !Mine.holes.length && Mine.broken > 20 && Mine.step === 'dig'), 'blast breaks up the iron ore');
+  check(await page.evaluate(() => !Mine.holes.length && Mine.broken > 20 && Mine.step === 'dig' && [76, 80, 84].every(x => World.surfaceAt(x) >= World.genSurf[x] + 3)), 'blast blows craters and breaks up the iron ore');
   await page.evaluate(() => {
     const h = Mine.vehicle('haultruck'); h.body.x = 90 * TS; h.body.y = World.surfaceAt(90) * TS - 0.01;
     const d = Mine.vehicle('digger'); d.body.x = 82 * TS; d.body.y = World.surfaceAt(82) * TS - 0.01; d.facing = 1; into(d); run(30);
-    for (let i = 0; i < 10; i++) { run(1, { action: 1 }); run(45); if (d.s.load.length) { run(1, { action: 1 }); run(45); } else { run(1, { down: 1 }); run(10); } }
+    for (let i = 0; i < 16; i++) { run(1, { action: 1 }); run(45); if (d.s.load.length) { run(1, { action: 1 }); run(45); } else { run(1, { down: 1 }); run(10); } }
   });
   check(await page.evaluate(() => Mine.vehicle('haultruck').s.ore >= 12), 'digger loads the haul truck with ore');
   await page.evaluate(() => { const h = Mine.vehicle('haultruck'); into(h); drive(h, PIL.HOPPER * TS + 60, 2400); run(1, { action: 1 }); run(90); });
-  check(await page.evaluate(() => Mine.stock + Mine.train().s.ore.reduce((a, b) => a + b, 0) >= 12), 'haul truck tips the ore into the crusher');
+  check(await page.evaluate(() => Mine.feed > 0 && Mine.step === 'crush'), 'haul truck tips the big rocks into the crusher');
+  await page.evaluate(() => run(60 * 10));
+  check(await page.evaluate(() => Mine.feed === 0 && Mine.stock + Mine.train().s.ore.reduce((a, b) => a + b, 0) >= 12), 'the crusher turns them into little rocks on the stockpile');
   await page.evaluate(() => { const t = Mine.train(); into(t); run(10); drive(t, PIL.LOADOUT * TS); run(60 * 6); drive(t, PIL.DUMPER * TS, 3000); run(60 * 2); });
   check(await page.evaluate(() => Mine.port === 0 && Mine.train().s.ore.some(o => o > 0)), 'ore train waits at the dumper for the button');
   await page.evaluate(() => { run(1, { action: 1 }); run(60 * 6); });
@@ -1233,6 +1235,43 @@ async function stickDrag(page, dx, dy, ms) {
     check(res.bad.length === 0 && res.still.length === 0, `${place}: no animal jitters back and forth, walkers get about ` + JSON.stringify(res));
     if (place === 'africa') check(res.sprayed && res.wade && res.fl === 3, 'africa: the elephant reaches the waterhole; flamingos stand on the bottom with bodies above the water ' + JSON.stringify(res));
   }
+  check(page.errors.length === 0, 'no page errors: ' + page.errors.join(' | '));
+  await page.close();
+}
+
+// 34. The mine by hand: lay dynamite, blow holes, and the crushing plant crushes big rocks one at a time.
+{
+  const page = await open({ width: 960, height: 540 });
+  await page.evaluate(() => {
+    Game.loop = () => {}; Sound.say = () => {}; localStorage.clear(); Game.newWorld(); Game.startPlay('rex'); Jobs.t = 1e9; Asteroid.left = 1e9; Game.stars = 200; Vehicles.spawnMissing();
+    window.run = (n, keys = {}) => { for (let i = 0; i < n; i++) { for (const k in keys) { if (i === 0 && !Input.held[k]) Input.pressed[k] = true; Input.held[k] = true; } Game.update(1 / 60); Input.endFrame(); } for (const k in keys) Input.held[k] = false; ctx.setTransform(viewK, 0, 0, viewK, 0, 0); Game.draw(ctx); };
+    window.stand = x => { Player.body.x = x * TS + 16; Player.body.y = World.surfaceAt(x) * TS - 0.01; Player.body.vx = 0; run(3); };
+    window.lay = x => { Player.placeCool = 0; return Player.tapTile(x, World.surfaceAt(x) - 1) && World.get(x, World.surfaceAt(x) - 1) === T.DYNAMITE; };
+  });
+  check(await page.evaluate(() => !buildBlocks().includes(T.DYNAMITE)), 'no dynamite in the palette at home');
+  await page.evaluate(() => { const j = Vehicles.list.find(v => v.kind === 'jet'); Pilbara.enter(j); if (Player.vehicle) Vehicles.exit(Player); Game.configurePlay(); run(10); });
+  check(await page.evaluate(() => buildBlocks().includes(T.DYNAMITE) && document.querySelectorAll('#palette .blk').length === buildBlocks().length), 'dynamite in the palette at the mine');
+  check(await page.evaluate(() => { Player.block = buildBlocks().indexOf(T.DYNAMITE); stand(18); const a = lay(20); stand(50); const b = lay(52); return !a && !b && Mine.sticks.length === 0; }), 'no dynamite on the airstrip or the haul ramp');
+  check(await page.evaluate(() => [72, 78, 84].every(x => { stand(x - 2); return lay(x); }) && Mine.sticks.length === 3), 'lay three bundles of dynamite on the pit floor');
+  check(await page.evaluate(() => { stand(80); run(1, { enter: 1 }); run(5); return Mine.blastT < 0 && Mine.sticks.length === 3; }), 'too close: no boom');
+  const crater = await page.evaluate(() => {
+    stand(94); run(1, { enter: 1 }); const counting = Mine.blastT >= 0; run(60 * 6);
+    const s = []; for (let x = 62; x <= 100; x++) s.push(World.surfaceAt(x));
+    let step = 0; for (let i = 1; i < s.length; i++) step = Math.max(step, Math.abs(s[i] - s[i - 1]));
+    return { counting, deep: [72, 78, 84].map(x => World.surfaceAt(x) - World.genSurf[x]), step, sticks: Mine.sticks.length, dyn: s.some((y, i) => World.get(62 + i, y - 1) === T.DYNAMITE), broken: Mine.broken };
+  });
+  check(crater.counting && crater.deep.every(d => d >= 3) && crater.step <= 1 && !crater.sticks && !crater.dyn && crater.broken > 10, 'from far away the plunger blows a bowl-shaped hole at each bundle ' + JSON.stringify(crater));
+  check(await page.evaluate(() => { const h = Mine.vehicle('haultruck'); h.body.x = 78 * TS + 16; h.body.y = World.surfaceAt(78) * TS - 0.01; h.facing = 1; Player.body.x = h.body.x; Player.body.y = h.body.y - 10; Vehicles.enter(Player, h); run(10);
+    for (let i = 0; i < 600 && h.body.x < 98 * TS; i++) run(1, { right: 1 }); const out = h.body.x >= 98 * TS; Vehicles.exit(Player); return out; }), 'a haul truck drives out of the crater');
+  const crush = await page.evaluate(() => {
+    const h = Mine.vehicle('haultruck'); const tr = Mine.train(); tr.body.x = 250 * TS;
+    Mine.toHopper(12, h); const fed = Mine.feed; run(60); const mid = { feed: Mine.feed, stock: Mine.stock, step: Mine.step };
+    run(60 * 8); return { fed, mid, feed: Mine.feed, stock: Mine.stock, step: Mine.step };
+  });
+  check(crush.fed === 12 && crush.mid.feed < 12 && crush.mid.stock >= 1 && crush.mid.stock < 12 && crush.mid.step === 'crush' && crush.feed === 0 && crush.stock === 12 && crush.step === 'train',
+    'the crusher crunches the big rocks one at a time into a stockpile of little rocks, then on to the train ' + JSON.stringify(crush));
+  check(await page.evaluate(() => { const d = Mine.vehicle('digger'); d.body.x = PIL.HOPPER * TS + 16 - 110; d.body.y = SURF * TS - 0.01; d.facing = 1; d.s.load = [T.BROKENORE, T.BROKENORE, T.BROKENORE];
+    Player.body.x = d.body.x; Player.body.y = d.body.y - 10; Vehicles.enter(Player, d); const f0 = Mine.feed + (Mine.crushK >= 0 ? 1 : 0); run(1, { action: 1 }); run(45); Vehicles.exit(Player); return Mine.feed + (Mine.crushK >= 0 ? 1 : 0) + Mine.stock - 12 >= f0 + 3 && !d.s.load.length; }), 'the digger can drop big rocks straight into the hopper');
   check(page.errors.length === 0, 'no page errors: ' + page.errors.join(' | '));
   await page.close();
 }

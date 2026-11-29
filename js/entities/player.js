@@ -271,7 +271,9 @@ const Player = {
       return true;
     }
     if (this.placeCool > 0) return true;
-    return placeBlock(tx, ty, BUILD_BLOCKS[this.block]);
+    const id2 = buildBlocks()[this.block] ?? T.DIRT;
+    if (id2 === T.DYNAMITE) return Mine.layStick(tx, ty);
+    return placeBlock(tx, ty, id2);
   },
 
   draw(c) {

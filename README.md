@@ -116,15 +116,18 @@ On the Moon everyone wears a space suit and helmet. There's a flying saucer park
 
 Every place the jet flies to has a proper airport, well away from the edge of the world: a terminal building (a tin FIFO shed in the Pilbara, a glass terminal in Melbourne, a thatched lodge in Africa, a red hut on stilts in Antarctica), a control tower with a turning radar, and a runway. When the jet is parked, a stair truck stands at its door and you walk up the stairs to get on; it always takes off away from the wall. The flight map to Antarctica looks down on the South Pole, so the continent has its real shape. If the game is closed mid-flight, the jet (or rocket) is back at its airport (or pad) next time, with you on the ground beside it.
 
-Hop aboard the big FIFO jet at the airport and pick ⛏️ MINE: the pilot flies you to an iron ore mine in the Pilbara, no driving needed. On site everyone wears hi-vis and a hard hat. Icons top left show the seven steps, and an arrow points to what's next:
+Hop aboard the big FIFO jet at the airport and pick ⛏️ MINE: the pilot flies you to an iron ore mine in the Pilbara, no driving needed. On site everyone wears hi-vis and a hard hat. Icons top left show the eight steps, and an arrow points to what's next:
 
 1. **Drill:** drive the blast hole drill into the pit and hold the button to drill holes in the rock.
 2. **Charge:** drive the explosives truck to each hole and hold the button to pump explosives in (red caps and wires).
-3. **Blast:** press the red blast button. Siren, 3-2-1, boom: the iron ore breaks up.
+3. **Blast:** press the red blast button. Siren, 3-2-1, boom: each hole blows a bowl-shaped crater and the iron ore around it breaks up.
 4. **Dig:** the digger scoops broken ore into the giant haul truck (solid ore is too hard to dig).
-5. **Haul:** drive up out of the pit and tip into the crusher at the OPF.
-6. **Train:** stop the ore train under the loader to fill the wagons, then drive to the port and press the button to tip them into the car dumper. (The haul truck can also tip straight onto the train's stockpile.)
-7. **Ship:** the ship loader pours ore into the ship's three holds. Full ship sails for 10 stars. Your first full ship makes you **Mine Boss**: a gold medal by your stars, 20 bonus stars, and a golden haul truck waiting at home.
+5. **Haul:** drive up out of the pit and tip the big rocks into the crusher's hopper. (The digger can also drop them straight in.)
+6. **Crush:** watch the crushing plant: one big rock at a time rides the feeder up into the jaw crusher, gets squeezed into little rocks, and they ride the conveyor onto the stockpile.
+7. **Train:** stop the ore train under the loader to fill the wagons, then drive to the port and press the button to tip them into the car dumper. (The haul truck can also tip straight onto the train's stockpile.)
+8. **Ship:** the ship loader pours ore into the ship's three holds. Full ship sails for 10 stars. Your first full ship makes you **Mine Boss**: a gold medal by your stars, 20 bonus stars, and a golden haul truck waiting at home.
+
+**Dynamite:** on foot at the mine, the block palette has a 🧨 bundle of dynamite. Lay up to eight on the pit floor, walk well away, and press the 💥 plunger: each one blows a hole in the ground. Craters only ever step down one tile at a time, so trucks can always drive back out.
 
 Board the jet at the camp to fly home. The mine isn't saved; Earth is left as it was.
 

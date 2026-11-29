@@ -58,7 +58,7 @@ function generatePilbara(world, seed) {
     if (free && rng() < 0.35) put(x, SURF - 1, T.SPINIFEX);
   }
   world.genSurf = Int16Array.from(surf);
-  for (const [x, text] of [[30, 'MINE'], [42, 'ROCK'], [125, 'BANG'], [146, 'DUMP'], [174, 'ORE'], [286, 'TIP'], [300, 'SHIP']]) addLabel(world, x, text);
+  for (const [x, text] of [[30, 'MINE'], [42, 'ROCK'], [125, 'BANG'], [132, 'DUMP'], [174, 'ORE'], [286, 'TIP'], [300, 'SHIP']]) addLabel(world, x, text);
   const P = world.props;
   P.push({ type: 'donga', x: 35.5, y: SURF }, { type: 'windsock', x: 32, y: SURF });
   // The airport: a terminal, a control tower and the runway, well clear of the wall.
@@ -139,25 +139,27 @@ const MINE_STEPS = [
   { key: 'charge', icon: '🧨', say: 'Next: drive the explosives truck to each hole and hold the button to fill it with explosives.' },
   { key: 'blast', icon: '💥', say: 'Step two: go to the red blast button and set off the blast!' },
   { key: 'dig', icon: '🦖', say: 'Step three: use the digger to scoop up the broken ore and load the big haul truck.' },
-  { key: 'haul', icon: '🚚', say: 'Step four: drive the haul truck up out of the pit and tip the ore into the crusher.' },
-  { key: 'train', icon: '🚂', say: 'Step five: drive the ore train under the loader to fill it, then take it to the port.' },
-  { key: 'ship', icon: '🚢', say: 'Step six: use the ship loader to pour the ore into the ship!' },
+  { key: 'haul', icon: '🚚', say: 'Step four: drive the haul truck up out of the pit and tip the big rocks into the crusher.' },
+  { key: 'crush', icon: '⚙️', say: 'Step five: watch the crusher smash the big rocks into little rocks!' },
+  { key: 'train', icon: '🚂', say: 'Step six: drive the ore train under the loader to fill it, then take it to the port.' },
+  { key: 'ship', icon: '🚢', say: 'Step seven: use the ship loader to pour the ore into the ship!' },
 ];
 const MINE_FACTS = {
   drill: 'Blast hole drills make deep holes. Then the holes are filled with explosives.',
   blast: 'Blasting breaks up the hard rock so the diggers can scoop it up.',
   dig: 'Real mining diggers can lift as much as four cars in one scoop!',
+  crush: 'A jaw crusher squeezes big rocks between two steel jaws until they break into little ones.',
   haul: 'Real haul trucks are as tall as a house. Their tyres are taller than a grown up!',
   train: 'Pilbara ore trains are the longest in the world. Some are over two kilometres long!',
   ship: 'The ship takes the iron ore across the sea, where it is made into steel.',
 };
 
 const Mine = {
-  stock: 0, port: 0, holes: [], broken: 0, step: 'drill', scanT: 0, blastT: -1, shake: 0,
+  stock: 0, port: 0, holes: [], sticks: [], feed: 0, crushK: -1, broken: 0, step: 'drill', scanT: 0, blastT: -1, shake: 0,
   ship: { fill: [0, 0, 0], state: 'berth', t: 0, dx: 0 },
   CAP: 6,   // ore in each wagon and each ship hold
   reset() {
-    this.stock = 0; this.port = 0; this.holes = []; this.broken = 0; this.blastT = -1; this.shake = 0;
+    this.stock = 0; this.port = 0; this.holes = []; this.sticks = []; this.feed = 0; this.crushK = -1; this.broken = 0; this.blastT = -1; this.shake = 0;
     this.ship = { fill: [0, 0, 0], state: 'berth', t: 0, dx: 0 };
     this.step = 'drill'; this.said = null; this.scanT = 0; this.crushT = 0;
   },
@@ -175,6 +177,7 @@ const Mine = {
     const tr = this.train();
     if (this.ship.state !== 'berth') return 'ship';
     if (this.port > 0) return 'ship';
+    if (this.feed > 0 || this.crushK >= 0) return 'crush';
     if (tr && tr.s.ore.some(o => o > 0)) return 'train';
     if (this.stock > 0) return 'train';
     if (this.haulers().some(h => h.s.ore > 0)) return 'haul';
@@ -199,12 +202,14 @@ const Mine = {
     }
     this.shake = Math.max(0, this.shake - dt);
     this.crushT = Math.max(0, (this.crushT || 0) - dt);
+    this.updateCrusher(dt);
     if (this.blastT >= 0) this.updateBlast(dt);
     this.updateShip(dt);
-    // Enter button at the blast button.
+    this.sticks = this.sticks.filter(s => World.get(s.x, s.y) === T.DYNAMITE);
+    // Enter button at the blast button, or anywhere once you've laid dynamite: a 💥 plunger.
     if (!Player.vehicle && !Game.overlay && !Vehicles.nearest(Player.body.x, Player.body.y - 28, 120, v => !v.driver)) {
       const det = this.nearDetonator();
-      if (det) { UI.setEnter(true, '💥'); if (Input.pressed.enter) this.blast(); }
+      if (det || (this.sticks.length && this.blastT < 0)) { UI.setEnter(true, '💥'); if (Input.pressed.enter) this.blast(); }
     }
   },
   nearDetonator() {
@@ -229,11 +234,32 @@ const Mine = {
     if (this.holes.filter(q => q.charged).length === 1) { Game.addStars(1); Game.popupStar(h.x * TS, h.y * TS - 60); }
     Pow.add(h.x * TS + 16, h.y * TS - 40, 'BANG');
   },
+  // The dino lays a bundle of dynamite by hand, on the pit floor.
+  layStick(tx, ty) {
+    if (Game.away !== 'pilbara' || this.blastT >= 0) return false;
+    const no = msg => { Sound.bonk(); if (!(this.noT > Game.t)) { this.noT = Game.t + 3; Sound.say(msg); } return true; };
+    if (tx < 62 || tx > 102) return no('Put the dynamite on the pit floor!');
+    if (!World.solid(tx, ty + 1)) return no('Put the dynamite on the ground.');
+    if (this.sticks.length >= 8) return no('That is plenty of dynamite! Walk away and press the boom button.');
+    if (!placeBlock(tx, ty, T.DYNAMITE)) return false;
+    this.sticks.push({ x: tx, y: ty });
+    if (!Game.found.dynamite) {
+      Game.found.dynamite = true; Game.addStars(1); Game.popupStar(tx * TS, ty * TS - 60);
+      Sound.say('Dynamite! Lay some more if you like, then walk away and press the boom button.');
+    }
+    return true;
+  },
   blast() {
     if (this.blastT >= 0) return;
-    if (!this.holes.length) { Sound.bonk(); Sound.say('Drill some blast holes in the pit first!'); return; }
-    if (!this.holes.some(h => h.charged)) { Sound.bonk(); Sound.say('Fill the holes with explosives first! Use the explosives truck.'); return; }
-    if (this.holes.some(h => Math.abs(h.x * TS - Player.cx) < 8 * TS)) { Sound.bonk(); Sound.say('Too close! Everyone out of the blast zone first!'); return; }
+    const charged = this.holes.filter(h => h.charged);
+    if (!charged.length && !this.sticks.length) {
+      Sound.bonk();
+      Sound.say(this.holes.length ? 'Fill the holes with explosives first! Use the explosives truck.' : 'Drill some blast holes in the pit first, or lay some dynamite!');
+      return;
+    }
+    if (charged.some(h => Math.abs(h.x * TS + 16 - Player.cx) < 8 * TS) || this.sticks.some(s => Math.abs(s.x * TS + 16 - Player.cx) < 6 * TS)) {
+      Sound.bonk(); Sound.say('Too close! Run away first!'); return;
+    }
     this.blastT = 0; this.lastN = 5;
     Sound.say('Fire in the hole! Everyone clear!');
     for (const n of NPCs.list) if (Math.abs(n.body.x - PIL.PIT[0] * TS - 40 * TS) < 50 * TS) { n.scaredT = 4; n.fleeDir = Math.sign(n.body.x - (PIL.PIT[0] + 40) * TS) || 1; }
@@ -248,26 +274,53 @@ const Mine = {
     if (this.blastT >= 5) { this.blastT = -1; this.boom(); }
   },
   boom() {
-    let made = 0;
-    for (const h of this.holes.filter(h => h.charged)) {
-      const cx = h.x, cy = h.y + 2;
-      for (let y = cy - 4; y <= cy + 4; y++) for (let x = cx - 4; x <= cx + 4; x++) {
-        if (dist(x, y, cx, cy) > 3.6) continue;
-        const id = World.get(x, y);
-        if (id === T.IRONORE) { World.set(x, y, T.BROKENORE); made++; }
-        else if (id === T.WASTE || id === T.REDDIRT) World.set(x, y, T.REDDIRT);
-      }
-      const px = cx * TS + 16, py = h.y * TS;
+    const charges = [
+      ...this.holes.filter(h => h.charged).map(h => ({ x: h.x, R: 4, D: 4 })),
+      ...this.sticks.map(s => ({ x: s.x, R: 3, D: 3 })),
+    ];
+    for (const s of this.sticks) if (World.get(s.x, s.y) === T.DYNAMITE) World.set(s.x, s.y, T.AIR);
+    const made = this.crater(charges);
+    for (const ch of charges) {
+      const px = ch.x * TS + 16, py = World.genSurf[ch.x] * TS;
       Fx.burst(px, py, 30, { speed: 420, up: 300, g: 700, life: 1.6, r: 12, color: ['#c4532a', '#8a3a2a', '#ffd8a8', '#ffa94d'], shape: 'grow' });
-      Fx.burst(px, py, 14, { speed: 260, up: 360, g: 900, life: 1.2, r: 7, color: ['#5a2a22', '#7a2e22'], shape: 'rect' });
+      Fx.burst(px, py, 14, { speed: 300, up: 520, g: 900, life: 1.6, r: 9, color: ['#5a2a22', '#7a2e22'], shape: 'rect' });
     }
     this.holes = this.holes.filter(h => !h.charged);   // empty holes stay for next time
+    this.sticks = [];
     this.shake = 1.2;
     Sound.noise(1.6, 0.5, 'lowpass', 300); Sound.noise(0.5, 0.4, 'bandpass', 900);
     Game.addStars(2); Game.popupStar(Player.cx, Player.cy - 100);
     Hud.celebrate('BOOM!');
     this.scan();
     setTimeout(() => Sound.say(made ? 'Boom! ' + MINE_FACTS.blast + ' Now get the digger!' : 'Boom! Hmm, not much ore there. Drill on the dark red rock.'), 900);
+  },
+
+  // Blow a bowl-shaped hole in the ground at each charge. Where bowls overlap the deepest wins, so the
+  // ground never drops more than one tile from one column to the next and trucks can always drive out.
+  // The rock underneath and around cracks: iron ore there becomes loose broken ore for the digger.
+  crater(charges) {
+    const depth = new Map(), top = new Map();
+    for (const ch of charges) for (let x = ch.x - ch.R; x <= ch.x + ch.R; x++) {   // the edge columns only crack
+      const d = Math.max(0, ch.D - Math.floor(Math.abs(x - ch.x) * ch.D / ch.R));
+      if (d >= (depth.get(x) || 0)) depth.set(x, d);
+    }
+    for (const x of depth.keys()) top.set(x, World.groundBelow(x, SURF - 12));
+    let made = 0;
+    for (const [x, d] of depth) {
+      const s = top.get(x);
+      if (World.get(x, s - 1) === T.SPINIFEX) World.set(x, s - 1, T.AIR);
+      for (let y = s; y < s + d; y++) {
+        const id = World.get(x, y);
+        if (id === T.BEDROCK || id === T.CONCRETE || id === T.ROAD) break;
+        World.set(x, y, T.AIR);
+      }
+      for (let y = s + d; y < s + d + 3; y++) {
+        const id = World.get(x, y);
+        if (id === T.IRONORE) { World.set(x, y, T.BROKENORE); made++; }
+        else if (id === T.WASTE) World.set(x, y, T.REDDIRT);
+      }
+    }
+    return made;
   },
 
   // ---------- Haul truck tips into the crusher ----------
@@ -284,14 +337,30 @@ const Mine = {
     Sound.noise(1, 0.15, 'lowpass', 500);
     if (ore > 0) { Game.addStars(2); Game.popupStar(v.body.x, v.body.y - 140); Pow.add(v.body.x, v.body.y - 120, 'DUMP'); }
   },
+  bucketAtHopper(x, y) { return Math.abs(x - (PIL.HOPPER * TS + 16)) < 3 * TS && Math.abs(y - SURF * TS) < 3 * TS; },
+  // Big rocks tipped into the hopper wait their turn for the crusher.
   toHopper(ore, v) {
-    this.stock += ore;
-    this.crushT = 3;
+    this.feed += ore;
     Sound.noise(1.5, 0.15, 'bandpass', 400);
     if (ore > 0) {
       Game.addStars(2); Game.popupStar(v.body.x, v.body.y - 140);
-      Sound.say('Into the crusher! It smashes the ore into little pieces. Now load the ore train!');
+      Sound.say('Big rocks into the crusher! Watch it smash them into little rocks. ' + MINE_FACTS.crush);
     } else Sound.say('That was just dirt! The crusher wants iron ore.');
+  },
+  // One big rock at a time rides up the feeder into the jaws and comes out as little rocks on the stockpile.
+  CRUSH: 0.6,
+  updateCrusher(dt) {
+    if (this.crushK < 0) {
+      if (this.feed <= 0) return;
+      this.feed--; this.crushK = 0;
+    }
+    const before = this.crushK;
+    this.crushK += dt / this.CRUSH;
+    if (before < 0.5 && this.crushK >= 0.5) Sound.noise(0.25, 0.25, 'lowpass', 260);   // crunch
+    if (this.crushK >= 1) {
+      this.crushK = -1; this.stock++; this.crushT = 1.5;
+      if (this.feed <= 0) { Sound.collect(); Sound.say('All crushed into little rocks! Now load the ore train.'); }
+    }
   },
 
   // ---------- Train: loadout and car dumper ----------
@@ -399,6 +468,7 @@ const Mine = {
         if (dg.s.load.length) return at(this.haulers()[0], '🚚');
         return { x: 84 * TS, y: (PIL.FLOOR - 3) * TS, icon: '⛏️' };
       }
+      case 'crush': return { x: PIL.HOPPER * TS + 16, y: (SURF - 5) * TS, icon: '⚙️' };
       case 'haul': {
         const h = this.haulers().find(h => h.s.ore > 0);
         return pv && pv.def.hauls ? { x: PIL.HOPPER * TS + 16, y: (SURF - 4) * TS, icon: '⤵️' } : at(h, '🚚');
@@ -430,6 +500,12 @@ const Mine = {
         poly(c, [x + 10, y, x + 22, y, x + 16, y - 18], '#ff922b', 2);
         c.fillStyle = '#fff'; c.fillRect(x + 13, y - 10, 6, 3);
       }
+    }
+    // Laid dynamite: the fuse fizzes.
+    for (const s of this.sticks) {
+      const x = s.x * TS + 26, y = s.y * TS + 4;
+      if (Math.random() < 0.4) Fx.add({ x, y, vx: rand(-40, 40), vy: rand(-80, -20), life: 0.3, r: 2.5, color: pick(['#ffd43b', '#ff922b', '#fff']), shape: 'grow' });
+      ell(c, x, y, 3 + Math.random() * 2, 3 + Math.random() * 2, '#ffe066', 0);
     }
     const g = this.target();
     if (g) {
@@ -481,6 +557,16 @@ const Mine = {
   },
 };
 
+// A big angular lump of iron ore. cracked: about to break into little rocks.
+function drawBoulder(c, x, y, r, seed, cracked) {
+  const pts = [];
+  for (let i = 0; i < 7; i++) { const a = i / 7 * TAU + seed, rr = r * (0.75 + tileHash(seed * 7 + i, seed) * 0.35); pts.push(x + Math.cos(a) * rr, y + Math.sin(a) * rr * 0.8); }
+  poly(c, pts, '#7a2e22', 2.5);
+  poly(c, [pts[0], pts[1], pts[2], pts[3], x, y], '#8a3a2a', 0);   // a lit face
+  ell(c, x - r * 0.3, y - r * 0.2, r * 0.12, r * 0.1, '#b7b2c4', 0);   // shiny fleck
+  if (cracked) { c.strokeStyle = OUT; c.lineWidth = 2; c.beginPath(); c.moveTo(x - r * 0.6, y - r * 0.3); c.lineTo(x, y + r * 0.1); c.lineTo(x + r * 0.5, y - r * 0.4); c.moveTo(x, y + r * 0.1); c.lineTo(x + r * 0.1, y + r * 0.7); c.stroke(); }
+}
+
 // ---------- Pilbara scenery ----------
 function drawPilbaraProp(c, p, sx, sy) {
   const t = Game.t;
@@ -510,29 +596,63 @@ function drawPilbaraProp(c, p, sx, sy) {
     if (on) { const n = Math.max(1, 5 - Math.floor(Mine.blastT)); if (Mine.blastT >= 2) bigText(c, String(n), sx, sy - 110, 60, '#ff6b6b'); }
     limb(c, [sx - 26, sy - 6, sx - 120, sy - 4], 2, '#e8262b', 0);
   } else if (p.type === 'opf') {
-    // Hopper the trucks tip into, a crusher, a conveyor up to the stockpile.
-    const crush = Mine.crushT > 0;
-    poly(c, [sx - 30, sy - 46, sx + 62, sy - 46, sx + 40, sy, sx - 8, sy], '#868e96', 4);
-    rbox(c, sx - 34, sy - 52, 100, 10, 3, '#ffd43b', 3);
-    const ox = (PIL.OPF - PIL.HOPPER) * TS;
-    rbox(c, sx + ox - 50, sy - 150, 130, 150, 6, '#4dabf7', 4);
-    rbox(c, sx + ox - 36, sy - 130, 34, 30, 4, '#bdf3ff', 3);
-    c.font = `800 18px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#fff'; c.fillText('OPF', sx + ox + 30, sy - 116);
-    // Crusher jaws.
-    const j = crush ? Math.sin(t * 30) * 4 : 0;
-    poly(c, [sx + ox - 30, sy - 70, sx + ox - 4 + j, sy - 70, sx + ox - 14, sy - 20], '#495057', 3);
-    poly(c, [sx + ox + 30, sy - 70, sx + ox + 4 - j, sy - 70, sx + ox + 14, sy - 20], '#495057', 3);
-    // Conveyor to the stockpile.
-    const sx2 = (PIL.STOCK - PIL.HOPPER) * TS + sx;
-    limb(c, [sx + ox + 80, sy - 40, sx2, sy - 130], 10, '#343a40');
-    if (crush || Mine.stock > 0) for (let i = 0; i < 4; i++) {
-      const k = ((t * 0.6 + i / 4) % 1);
-      ell(c, lerp(sx + ox + 80, sx2, k), lerp(sy - 48, sy - 138, k), 5, 4, '#7a2e22', 2);
+    // The crushing plant: big rocks go into the hopper, ride the feeder up into the jaw crusher,
+    // and come out as little rocks on a conveyor to the stockpile.
+    const ox = (PIL.OPF - PIL.HOPPER) * TS, cx = sx + ox, k = Mine.crushK, busy = k >= 0 || Mine.crushT > 0;
+    // Hopper on legs, with big rocks heaped in it.
+    limb(c, [sx - 24, sy, sx - 14, sy - 40], 6, '#495057'); limb(c, [sx + 54, sy, sx + 44, sy - 40], 6, '#495057');
+    poly(c, [sx - 44, sy - 96, sx + 74, sy - 96, sx + 44, sy - 36, sx - 14, sy - 36], '#868e96', 4);
+    rbox(c, sx - 48, sy - 104, 126, 12, 3, '#ffd43b', 3);
+    for (let i = 0; i < Math.min(7, Mine.feed); i++) drawBoulder(c, sx - 22 + (i * 23) % 78, sy - 96 - (i > 3 ? 14 : 0), 15 + (i % 3) * 3, i + 3);
+    // Apron feeder: a steep belt from the bottom of the hopper up to the crusher's mouth.
+    const f0 = [sx + 40, sy - 40], f1 = [cx - 50, sy - 176];
+    limb(c, [f0[0], f0[1], f1[0], f1[1]], 14, '#343a40');
+    for (let i = 0; i < 6; i++) { const q = ((i / 6) + Game.t * (busy ? 0.8 : 0)) % 1; ell(c, lerp(f0[0], f1[0], q), lerp(f0[1], f1[1], q) - 6, 3, 2, '#868e96', 0); }
+    limb(c, [f0[0] + 10, sy, f0[0] + 10, f0[1]], 6, '#495057'); limb(c, [lerp(f0[0], f1[0], 0.6), sy, lerp(f0[0], f1[0], 0.6), lerp(f0[1], f1[1], 0.6)], 6, '#495057');
+    // Crusher house: cut away so you can see the jaws.
+    rbox(c, cx - 70, sy - 200, 150, 200, 6, '#4dabf7', 4);
+    rbox(c, cx - 58, sy - 186, 92, 160, 6, '#1c2b3a', 3);
+    rbox(c, cx - 66, sy - 236, 142, 34, 6, '#ffd43b', 4);
+    c.font = `800 20px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = OUT; c.fillText('CRUSHER', cx + 5, sy - 218);
+    // Jaws: the left one is fixed, the right one rocks back and forth, squeezing to a narrow gap at the bottom.
+    const chomp = k >= 0.5 ? Math.sin(Game.t * 28) * 7 : busy ? Math.sin(Game.t * 10) * 3 : 0;
+    poly(c, [cx - 54, sy - 182, cx - 30, sy - 182, cx - 10, sy - 40, cx - 26, sy - 34], '#adb5bd', 3);
+    poly(c, [cx + 30 + chomp, sy - 182, cx + 6 + chomp * 0.4, sy - 182, cx + 2, sy - 40, cx + 18, sy - 34], '#adb5bd', 3);
+    c.strokeStyle = '#495057'; c.lineWidth = 2;
+    for (let y = sy - 170; y < sy - 50; y += 16) { c.beginPath(); c.moveTo(cx - 40 + (y - sy + 170) * 0.14, y); c.lineTo(cx - 30 + (y - sy + 170) * 0.14, y + 8); c.stroke(); }
+    // The big rock being crushed: up the feeder, then squeezed down through the jaws, shrinking.
+    if (k >= 0) {
+      if (k < 0.5) { const q = k / 0.5; drawBoulder(c, lerp(f0[0], f1[0], q), lerp(f0[1], f1[1], q) - 18, 17, 9); }
+      else {
+        const q = (k - 0.5) / 0.5;
+        drawBoulder(c, cx - 8, sy - 168 + q * 110, 17 * (1 - q * 0.7), 9, q > 0.3);
+        if (Math.random() < 0.5) Fx.add({ x: cx - 8 + rand(-16, 16) + Game.cam.x, y: sy - 150 + q * 100 + Game.cam.y, vx: rand(-60, 60), vy: rand(-120, -40), life: 0.5, r: 4, color: pick(['#7a2e22', '#5a2a22', '#e9c4a6']), shape: 'rect' });
+      }
     }
-    // Stockpile grows with the ore waiting for the train.
+    // Flywheel on the side, spinning.
+    c.save(); c.translate(cx + 56, sy - 150); c.rotate(Game.t * (busy ? 6 : 0.4));
+    ell(c, 0, 0, 26, 26, '#495057', 4);
+    for (let i = 0; i < 4; i++) { c.rotate(Math.PI / 4); limb(c, [-20, 0, 20, 0], 4, '#adb5bd', 0); }
+    ell(c, 0, 0, 6, 6, '#ffd43b', 2);
+    c.restore();
+    // Little rocks fall out of the bottom onto a conveyor up to the stockpile.
+    const sx2 = (PIL.STOCK - PIL.HOPPER) * TS + sx, c0 = [cx + 8, sy - 22], c1 = [sx2, sy - 150];
+    limb(c, [c0[0], c0[1], c1[0], c1[1]], 10, '#343a40');
+    limb(c, [lerp(c0[0], c1[0], 0.5), sy, lerp(c0[0], c1[0], 0.5), lerp(c0[1], c1[1], 0.5)], 6, '#495057');
+    if (busy) for (let i = 0; i < 14; i++) {
+      const q = ((Game.t * 0.5 + i / 14) % 1);
+      ell(c, lerp(c0[0], c1[0], q) + (i % 3) * 3, lerp(c0[1], c1[1], q) - 8 - (i % 2) * 3, 3.5, 3, i % 2 ? '#7a2e22' : '#5c4a58', 1);
+    }
+    // Stockpile of little rocks, growing with the ore waiting for the train.
     const h = Math.min(120, 16 + Mine.stock * 5);
-    c.beginPath(); c.moveTo(sx2 - h * 1.1, sy); c.quadraticCurveTo(sx2, sy - h * 1.9, sx2 + h * 1.1, sy); c.closePath(); fillStroke(c, Mine.stock ? '#7a2e22' : 'rgba(122,46,34,0.25)', 3);
-    if (crush && Math.random() < 0.3) Fx.add({ x: sx + ox + rand(-20, 20) + Game.cam.x, y: sy - 60 + Game.cam.y, vx: rand(-20, 20), vy: rand(-60, -30), life: 1, r: 8, color: 'rgba(200,120,90,0.4)', shape: 'grow' });
+    c.beginPath(); c.moveTo(sx2 - h * 1.1, sy); c.quadraticCurveTo(sx2, sy - h * 1.9, sx2 + h * 1.1, sy); c.closePath();
+    fillStroke(c, Mine.stock ? '#7a2e22' : 'rgba(122,46,34,0.25)', 3);
+    if (Mine.stock) {
+      c.save(); c.clip();
+      for (let i = 0; i < 70; i++) ell(c, sx2 + (tileHash(i, 3) - 0.5) * h * 2.2, sy - tileHash(i, 7) * h, 4, 3, i % 3 ? '#5a2a22' : '#9a4a3a', 0);
+      c.restore();
+    }
+    if (busy && Math.random() < 0.3) Fx.add({ x: cx + rand(-20, 20) + Game.cam.x, y: sy - 40 + Game.cam.y, vx: rand(-20, 20), vy: rand(-60, -30), life: 1, r: 8, color: 'rgba(200,120,90,0.4)', shape: 'grow' });
   } else if (p.type === 'loadout') {
     const s = Mine.train();
     limb(c, [sx - 50, sy - 12, sx - 50, sy - 170], 8, '#868e96'); limb(c, [sx + 50, sy - 12, sx + 50, sy - 170], 8, '#868e96');

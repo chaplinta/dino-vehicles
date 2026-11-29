@@ -353,8 +353,8 @@ const Game = {
     if (v && v.def.passenger) UI.configure({ dirs: 'none', action: null, roar: false, reset: true, info: false, enter: false, whistle: false, palette: false });
     else if (v) UI.configure({ dirs: v.dirs || 'lr', action: v.icon, roar: true, roarIcon: '📢', reset: true, info: false, enter: true, whistle: false, palette: !!v.builds });
     else UI.configure({ dirs: DINO_TYPES[Player.type].flies ? 'all' : 'all', action: '⛏️', roar: true, lick: true, attack: ATTACK_ICON[DINO_TYPES[Player.type].attack], enter: false, whistle: !this.away, palette: true, reset: true });
-    if (!v) UI.buildPalette(BUILD_BLOCKS, Player.block, i => { Player.block = i; UI.markPalette(i); Sound.click(); });
-    if (v && v.builds) UI.buildPalette(BUILD_BLOCKS, Player.block, i => { Player.block = i; UI.markPalette(i); Sound.click(); });
+    if (!v) { if (Player.block >= buildBlocks().length) Player.block = 0; UI.buildPalette(buildBlocks(), Player.block, i => { Player.block = i; UI.markPalette(i); Sound.click(); }); }
+    if (v && v.builds) { if (Player.block >= BUILD_BLOCKS.length) Player.block = 0; } if (v && v.builds) UI.buildPalette(BUILD_BLOCKS, Player.block, i => { Player.block = i; UI.markPalette(i); Sound.click(); });
     if (!v) UI.setEnter(false); else UI.setEnter(!v.def.passenger, '🚪');
     Player.actIcon = '';
   },
