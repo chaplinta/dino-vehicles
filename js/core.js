@@ -1,6 +1,6 @@
 // Core constants, maths helpers, seeded RNG, noise and particles.
 // Shown on the title screen. Bump both with each release.
-const GAME_VERSION = '3.15';
+const GAME_VERSION = '3.16';
 const RELEASE_DATE = '29 Nov 2026';
 let W = 960;               // widens on wide screens (phones), see resize()
 const H = 540;

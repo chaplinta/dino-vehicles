@@ -127,6 +127,8 @@ Hop aboard the big FIFO jet at the airport and pick ⛏️ MINE: the pilot flies
 7. **Train:** stop the ore train under the loader to fill the wagons, then drive to the port and press the button to tip them into the car dumper. (The haul truck can also tip straight onto the train's stockpile.)
 8. **Ship:** the ship loader pours ore into the ship's three holds. Full ship sails for 10 stars. Your first full ship makes you **Mine Boss**: a gold medal by your stars, 20 bonus stars, and a golden haul truck waiting at home.
 
+**The processing plant:** walk up to the crusher house and press ⚙️ (or tap it) to go inside and run the plant yourself, with the rocks from the hopper (or a practice load if it's empty). Three stages: 🔨 tap the big rock in the jaws to crush it; 〰️ little rocks fall through the shaking screen, tap any big ones to send them back to the crusher; 🧲 hold the magnet button when shiny iron ore reaches the magnet drum, and the grey waste rock falls away, but hold it too long and it gets too hot and cuts out. The ore you make goes on the stockpile for the train, with stars, and a perfect load makes you Plant Boss.
+
 **Dynamite:** on foot at the mine, the block palette has a 🧨 bundle of dynamite. Lay up to eight on the pit floor, walk well away, and press the 💥 plunger: each one blows a hole in the ground. Craters only ever step down one tile at a time, so trucks can always drive back out.
 
 Board the jet at the camp to fly home. The mine isn't saved; Earth is left as it was.

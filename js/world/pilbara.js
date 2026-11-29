@@ -140,7 +140,7 @@ const MINE_STEPS = [
   { key: 'blast', icon: '💥', say: 'Step two: go to the red blast button and set off the blast!' },
   { key: 'dig', icon: '🦖', say: 'Step three: use the digger to scoop up the broken ore and load the big haul truck.' },
   { key: 'haul', icon: '🚚', say: 'Step four: drive the haul truck up out of the pit and tip the big rocks into the crusher.' },
-  { key: 'crush', icon: '⚙️', say: 'Step five: watch the crusher smash the big rocks into little rocks!' },
+  { key: 'crush', icon: '⚙️', say: 'Step five: watch the crusher smash the big rocks into little rocks, or go into the plant and run it yourself!' },
   { key: 'train', icon: '🚂', say: 'Step six: drive the ore train under the loader to fill it, then take it to the port.' },
   { key: 'ship', icon: '🚢', say: 'Step seven: use the ship loader to pour the ore into the ship!' },
 ];
@@ -210,8 +210,10 @@ const Mine = {
     if (!Player.vehicle && !Game.overlay && !Vehicles.nearest(Player.body.x, Player.body.y - 28, 120, v => !v.driver)) {
       const det = this.nearDetonator();
       if (det || (this.sticks.length && this.blastT < 0)) { UI.setEnter(true, '💥'); if (Input.pressed.enter) this.blast(); }
+      else if (this.nearPlant()) { UI.setEnter(true, '⚙️'); if (Input.pressed.enter) Plant.open(); }
     }
   },
+  nearPlant() { return Math.abs(Player.body.x - (PIL.OPF * TS + 16)) < 3 * TS && Math.abs(Player.body.y - SURF * TS) < 3 * TS; },
   nearDetonator() {
     return World.props.find(p => p.type === 'detonator' && Math.abs(p.x * TS - Player.body.x) < 110 && Math.abs(p.y * TS - Player.body.y) < 90);
   },
@@ -350,6 +352,7 @@ const Mine = {
   // One big rock at a time rides up the feeder into the jaws and comes out as little rocks on the stockpile.
   CRUSH: 0.6,
   updateCrusher(dt) {
+    if (Game.overlay === Plant) return;   // you're running the plant yourself
     if (this.crushK < 0) {
       if (this.feed <= 0) return;
       this.feed--; this.crushK = 0;
@@ -553,17 +556,19 @@ const Mine = {
   tapWorld(wx, wy) {
     const det = World.props.find(p => p.type === 'detonator' && Math.abs(p.x * TS - wx) < 60 && wy > p.y * TS - 110 && wy < p.y * TS + 10);
     if (det && !Player.vehicle && Math.abs(det.x * TS - Player.body.x) < 260) { this.blast(); return true; }
+    const px = PIL.OPF * TS + 16;
+    if (!Player.vehicle && Math.abs(wx - px) < 80 && wy > SURF * TS - 200 && wy < SURF * TS && Math.abs(Player.body.x - px) < 8 * TS) { Plant.open(); return true; }
     return false;
   },
 };
 
-// A big angular lump of iron ore. cracked: about to break into little rocks.
-function drawBoulder(c, x, y, r, seed, cracked) {
+// A big angular lump of iron ore (or grey waste rock). cracked: about to break into little rocks.
+function drawBoulder(c, x, y, r, seed, cracked, grey) {
   const pts = [];
   for (let i = 0; i < 7; i++) { const a = i / 7 * TAU + seed, rr = r * (0.75 + tileHash(seed * 7 + i, seed) * 0.35); pts.push(x + Math.cos(a) * rr, y + Math.sin(a) * rr * 0.8); }
-  poly(c, pts, '#7a2e22', 2.5);
-  poly(c, [pts[0], pts[1], pts[2], pts[3], x, y], '#8a3a2a', 0);   // a lit face
-  ell(c, x - r * 0.3, y - r * 0.2, r * 0.12, r * 0.1, '#b7b2c4', 0);   // shiny fleck
+  poly(c, pts, grey ? '#868e96' : '#7a2e22', 2.5);
+  poly(c, [pts[0], pts[1], pts[2], pts[3], x, y], grey ? '#a6adb4' : '#8a3a2a', 0);   // a lit face
+  if (!grey) ell(c, x - r * 0.3, y - r * 0.2, r * 0.12, r * 0.1, '#b7b2c4', 0);   // shiny fleck
   if (cracked) { c.strokeStyle = OUT; c.lineWidth = 2; c.beginPath(); c.moveTo(x - r * 0.6, y - r * 0.3); c.lineTo(x, y + r * 0.1); c.lineTo(x + r * 0.5, y - r * 0.4); c.moveTo(x, y + r * 0.1); c.lineTo(x + r * 0.1, y + r * 0.7); c.stroke(); }
 }
 
@@ -613,6 +618,7 @@ function drawPilbaraProp(c, p, sx, sy) {
     rbox(c, cx - 70, sy - 200, 150, 200, 6, '#4dabf7', 4);
     rbox(c, cx - 58, sy - 186, 92, 160, 6, '#1c2b3a', 3);
     rbox(c, cx - 66, sy - 236, 142, 34, 6, '#ffd43b', 4);
+    if (Mine.feed > 0 && Math.floor(t / 1.5) % 2 === 0) bubble(c, cx - 90, sy - 250, '⚙️', t);   // come in and run it yourself
     c.font = `800 20px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = OUT; c.fillText('CRUSHER', cx + 5, sy - 218);
     // Jaws: the left one is fixed, the right one rocks back and forth, squeezing to a narrow gap at the bottom.
     const chomp = k >= 0.5 ? Math.sin(Game.t * 28) * 7 : busy ? Math.sin(Game.t * 10) * 3 : 0;

@@ -1276,6 +1276,49 @@ async function stickDrag(page, dx, dy, ms) {
   await page.close();
 }
 
+// 35. The plant mini-game: crush, screen, magnet.
+{
+  const page = await open({ width: 960, height: 540 });
+  await page.evaluate(() => {
+    Game.loop = () => {}; Sound.say = () => {}; localStorage.clear(); Game.newWorld(); Game.startPlay('rex'); Jobs.t = 1e9; Asteroid.left = 1e9; Game.stars = 200; Vehicles.spawnMissing();
+    window.run = (n, keys = {}) => { for (let i = 0; i < n; i++) { for (const k in keys) { if (i === 0 && !Input.held[k]) Input.pressed[k] = true; Input.held[k] = true; } Game.update(1 / 60); Input.endFrame(); } for (const k in keys) Input.held[k] = false; ctx.setTransform(viewK, 0, 0, viewK, 0, 0); Game.draw(ctx); };
+    const j = Vehicles.list.find(v => v.kind === 'jet'); Pilbara.enter(j); if (Player.vehicle) Vehicles.exit(Player);
+    Mine.train().body.x = 250 * TS;
+    window.piece = o => { const p = Object.assign({ st: 'deck', u: 0, ore: true, big: false, seed: 1, drop: 0.5, x: 0, y: 0 }, o); Plant.pieces.push(p); return p; };
+    window.quiet = () => { Plant.left = 0; Plant.jaws = null; Plant.pieces = []; Plant.back = []; Plant.heat = 0; Plant.hot = 0; Plant.done = false; };
+  });
+  check(await page.evaluate(() => { Mine.feed = 12; Mine.crushK = -1; Player.body.x = PIL.OPF * TS + 16; Player.body.y = SURF * TS - 0.01; Mine.feed = 12; run(1);
+    const btn = document.querySelector('[data-key=enter]'); const shown = !btn.classList.contains('hidden') && btn.textContent === '⚙️';
+    run(1, { enter: 1 }); const s0 = Mine.stock; run(120);
+    return shown && Game.overlay === Plant && Plant.fromFeed && Plant.left + (Plant.jaws ? 1 : 0) === 10 && Mine.feed <= 2 && Mine.stock === s0; }), 'the ⚙️ button at the crusher opens the plant with rocks from the hopper; the automatic crusher waits');
+  check(await page.evaluate(() => { const g = Plant.geo(); run(30); const j = Plant.jaws; Plant.tap(g.jaws.x, g.jaws.y); run(5); Plant.tap(g.jaws.x, g.jaws.y); run(5); const still = !!Plant.jaws; Plant.tap(g.jaws.x, g.jaws.y);
+    return j && still && !Plant.jaws && Plant.pieces.filter(p => p.st === 'b1').length === 3; }), 'three taps crush the big rock into three pieces on the belt');
+  check(await page.evaluate(() => { Plant.close(); return Game.overlay !== Plant && Mine.feed >= 9; }), 'leave part way: the rocks not started go back in the hopper');
+  check(await page.evaluate(() => { Plant.open(); quiet(); piece({ big: true, u: 0.95 }); run(90); return Plant.big === 1 && !Plant.pieces.length; }), 'a big rock nobody taps rolls off into TOO BIG');
+  check(await page.evaluate(() => { quiet(); const p = piece({ big: true, u: 0.3 }); run(1); Plant.tap(p.x, p.y); const back = p.st === 'back'; run(60); const re = Plant.jaws && Plant.jaws.re;
+    run(30); const g = Plant.geo(); Plant.tap(g.jaws.x, g.jaws.y); return back && re && !Plant.jaws && Plant.pieces.length === 2 && Plant.pieces.every(q => !q.big); }), 'tap a big one on the screen: back to the crusher, out as two little rocks');
+  check(await page.evaluate(() => { quiet(); Plant.ore = 0; Plant.waste = 0; Plant.missed = 0; piece({ st: 'fines', u: 0.95, ore: true }); run(20, { action: 1 }); run(90); return Plant.ore === 1 && Plant.waste === 0; }), 'iron ore with the magnet on: onto the ore pile');
+  check(await page.evaluate(() => { quiet(); piece({ st: 'fines', u: 0.95, ore: true }); run(90); return Plant.ore === 1 && Plant.waste === 1 && Plant.missed === 1; }), 'iron ore with the magnet off: lost to the waste');
+  check(await page.evaluate(() => { quiet(); piece({ st: 'fines', u: 0.95, ore: false }); run(20, { action: 1 }); run(90); return Plant.ore === 1 && Plant.waste === 2; }), 'grey waste rock falls away even with the magnet on');
+  check(await page.evaluate(() => { quiet(); Plant.jaws = { hp: 9, t: 0 }; run(60 * 3, { action: 1 }); const hot = Plant.hot > 0 && !Plant.magnetOn(); Input.held.action = true; const off = !Plant.magnetOn(); Input.held.action = false; return hot && off; }), 'hold the magnet too long: too hot, it cuts out');
+  await page.evaluate(() => Plant.close());
+  const full = await page.evaluate(() => {
+    Mine.feed = 0; Mine.crushK = -1; Mine.stock = 0; const stars = Game.stars; Plant.open(); const practice = !Plant.fromFeed && Plant.left === 8; const g = Plant.geo();
+    for (let i = 0; i < 60 * 150 && !Plant.done; i++) {
+      if (Plant.jaws && Plant.jaws.t > 0.45 && i % 10 === 0) Plant.tap(g.jaws.x, g.jaws.y);
+      for (const p of Plant.pieces) if (p.big && p.st === 'deck' && p.u > 0.3) Plant.tap(p.x, p.y);
+      run(1, Plant.pieces.some(p => p.ore && p.st === 'fines' && p.u > 0.85) && Plant.heat < 0.9 ? { action: 1 } : {});
+    }
+    const done = Plant.done, ore = Plant.ore; run(60); Plant.tap(W / 2, H / 2); run(5);
+    return { practice, done, ore, stock: Mine.stock, stars: Game.stars - stars, open: Game.overlay === Plant, step: Mine.step };
+  });
+  check(full.practice && full.done && full.ore > 8 && full.stock === Math.ceil(full.ore / 2) && full.stars >= Math.round(full.ore / 3) && !full.open && full.step === 'train',
+    'an empty hopper gives a practice load; a whole load makes ore for the stockpile and stars, then on to the train ' + JSON.stringify(full));
+  check(await page.evaluate(() => { Plant.open(); const o = Game.overlay === Plant; Game.home(); return o && Game.overlay !== Plant && Game.mode === 'play'; }), 'the home button closes the plant');
+  check(page.errors.length === 0, 'no page errors: ' + page.errors.join(' | '));
+  await page.close();
+}
+
 // 8. Offline: every file the page loads is in the service worker's cache list.
 {
   const fs = await import('node:fs');
